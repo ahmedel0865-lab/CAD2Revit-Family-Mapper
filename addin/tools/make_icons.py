@@ -3,7 +3,9 @@ Run from the addin folder:  python tools/make_icons.py"""
 import math, os, struct, zlib
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "DMCRemapper", "Resources")
-BLUE, WHITE, AMBER = (32, 96, 176), (255, 255, 255), (245, 180, 40)
+# Same calm palette as the windows (UI/Theme.cs): slate-blue accent, off-white, soft ochre.
+BLUE, WHITE, AMBER = (70, 101, 138), (248, 248, 246), (222, 178, 96)
+DARK = (47, 52, 58)
 
 
 def png(path, px, n):
@@ -73,11 +75,48 @@ def gear_teeth():
 
 
 settings_icon = [bg] + gear_teeth() + [(circle(0.5, 0.5, 0.27), WHITE), (circle(0.5, 0.5, 0.11), BLUE)]
-help_icon = [bg, (circle(0.5, 0.5, 0.36), WHITE),
-             (rect(0.45, 0.43, 0.55, 0.72), BLUE), (circle(0.5, 0.32, 0.06), AMBER)]
 
-for name, shapes in (("PlaceFamilies", place_icon),
-                     ("Settings", settings_icon), ("Help", help_icon)):
-    for n in (16, 32):
+
+
+def seg(x0, y0, x1, y1, w):
+    """Thick line segment from (x0, y0) to (x1, y1)."""
+    dx, dy = x1 - x0, y1 - y0
+    l2 = dx * dx + dy * dy
+    def f(u, v):
+        t = max(0.0, min(1.0, ((u - x0) * dx + (v - y0) * dy) / l2))
+        px, py = x0 + t * dx, y0 + t * dy
+        return (u - px) ** 2 + (v - py) ** 2 <= (w / 2) ** 2
+    return f
+
+
+def frame(x0, y0, x1, y1, w):
+    """Square outline."""
+    return lambda u, v: rect(x0, y0, x1, y1)(u, v) and not rect(x0 + w, y0 + w, x1 - w, y1 - w)(u, v)
+
+
+# Brand mark: a CAD block outline (white) remapped onto a solid family (ochre).
+logo_icon = [bg,
+             (frame(0.17, 0.17, 0.6, 0.6, 0.085), WHITE),
+             (rrect(0.4, 0.4, 0.83, 0.83, 0.06), AMBER),
+             (seg(0.48, 0.48, 0.66, 0.66, 0.07), DARK),
+             (seg(0.66, 0.66, 0.66, 0.53, 0.07), DARK), (seg(0.66, 0.66, 0.53, 0.66, 0.07), DARK)]
+# Fix Host Line: a wall line (white) and an element (ochre) snapping onto it.
+fix_icon = [bg,
+            (rect(0.66, 0.12, 0.76, 0.88), WHITE),
+            (circle(0.34, 0.5, 0.15), AMBER),
+            (seg(0.5, 0.5, 0.6, 0.5, 0.07), WHITE),
+            (seg(0.6, 0.5, 0.53, 0.43, 0.07), WHITE), (seg(0.6, 0.5, 0.53, 0.57, 0.07), WHITE)]
+about_icon = [bg, (circle(0.5, 0.5, 0.36), WHITE),
+              (rect(0.45, 0.44, 0.55, 0.72), BLUE), (circle(0.5, 0.31, 0.065), BLUE)]
+help_icon = [bg, (circle(0.5, 0.5, 0.36), WHITE),
+             (seg(0.4, 0.38, 0.5, 0.3, 0.09), BLUE), (seg(0.5, 0.3, 0.6, 0.38, 0.09), BLUE),
+             (seg(0.6, 0.38, 0.5, 0.52, 0.09), BLUE), (seg(0.5, 0.52, 0.5, 0.58, 0.09), BLUE),
+             (circle(0.5, 0.7, 0.055), AMBER)]
+
+for name, shapes in (("PlaceFamilies", place_icon), ("FixHostLine", fix_icon), ("Logo", logo_icon),
+                     ("About", about_icon), ("Settings", settings_icon), ("Help", help_icon)):
+    for n in (16, 32, 64):
+        if n == 64 and name != "Logo":
+            continue
         png(os.path.join(OUT, "%s%d.png" % (name, n)), render(n, shapes), n)
 print("icons written to", os.path.abspath(OUT))

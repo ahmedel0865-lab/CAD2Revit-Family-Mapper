@@ -36,12 +36,14 @@ namespace DMCRemapper.Commands
                 var imports = Items.Imports(doc);
                 if (imports.Count == 0)
                 {
-                    TaskDialog.Show("DMC Remapper", "No linked or imported DWG found in this project.");
+                    ShowInfo("There is no CAD drawing in this project yet",
+                        "Link your DWG first (Insert > Link CAD), then click Place Families again.");
                     return Result.Cancelled;
                 }
                 if (Items.Levels(doc).Count == 0)
                 {
-                    TaskDialog.Show("DMC Remapper", "This model has no levels.");
+                    ShowInfo("This model has no levels yet",
+                        "Add at least one level (Architecture > Level), then click Place Families again.");
                     return Result.Cancelled;
                 }
 
@@ -84,15 +86,15 @@ namespace DMCRemapper.Commands
                             settings.LastDwg = Items.DwgName(doc, import);
                             Core.Settings.TrySave(settings);
                             level = Items.DefaultLevel(doc, import);
-                            skippedNote = $"No blocks found in {emptyName} (exploded or unloaded?), so {settings.LastDwg} is shown. Pick another DWG above.";
+                            skippedNote = $"{emptyName} has no blocks (it may be exploded or unloaded), so {settings.LastDwg} is shown instead. You can choose another DWG in step 1.";
                         }
                         readDwgTime = sw.Elapsed;
                     }
                     if (blocks.Count == 0)
                     {
-                        TaskDialog.Show("DMC Remapper", $"No blocks found in {Items.DwgName(doc, import)}.\n\n" +
-                            "If the drawing was exploded before linking, it contains no blocks." +
-                            (previous != null ? "\n\nBack to the previous DWG." : ""));
+                        ShowInfo($"{Items.DwgName(doc, import)} has no blocks to convert",
+                            "If the drawing was exploded before it was linked, it contains no blocks. Link the original DWG (with its blocks), " +
+                            "or choose another drawing." + (previous != null ? "\n\nYou are back on the previous drawing." : ""));
                         if (previous == null) return Result.Cancelled;
                         index = previous.DwgIndex = previous.PreviousDwgIndex;
                         continue;
@@ -123,7 +125,7 @@ namespace DMCRemapper.Commands
                         if (preview)
                         {
                             new ResultWindow(outcome.Report, outcome.Details, outcome.LogPath,
-                                "Close this window to go back to the mapping, then click Run to place the families.", win).ShowDialog();
+                                "Close this window to go back to the mapping, then click Place families.", win).ShowDialog();
                             session.Message = outcome.Report.Headline + "  (preview: nothing was changed)";
                             session.MessageIsWarning = !outcome.Report.AllPlaced;
                             return false;
@@ -163,9 +165,9 @@ namespace DMCRemapper.Commands
                     }
 
                     // Run finished: the summary, then the elements to check.
-                    string footnote = runReport.Placed > 0 ? "Undo the whole run with a single Ctrl+Z." : null;
-                    new ResultWindow(runReport, runDetails, runLog, footnote).ShowDialog();
+                    string footnote = runReport.Placed > 0 ? "Not happy with the result? One Ctrl+Z in Revit undoes the whole run." : null;
                     var review = NeedsReview.From(runResults);
+                    new ResultWindow(runReport, runDetails, runLog, footnote, reviewCount: review.Count).ShowDialog();
                     if (review.Count > 0)
                         new NeedsReviewWindow(review, ids =>
                         {
@@ -179,9 +181,30 @@ namespace DMCRemapper.Commands
             catch (Exception ex)
             {
                 message = ex.Message;
-                TaskDialog.Show("DMC Remapper - error", ex.ToString());
+                var td = new TaskDialog("DMC Remapper")
+                {
+                    MainIcon = TaskDialogIcon.TaskDialogIconWarning,
+                    MainInstruction = "DMC Remapper stopped because of an unexpected problem",
+                    MainContent = "Revit undoes unfinished changes, so the model is as it was. Please try again; if it happens again, " +
+                                  "send the technical details below (click Show details, then Ctrl+C) to the developer.\n\nWhat Revit reported: " + ex.Message,
+                    ExpandedContent = ex.ToString(),
+                    CommonButtons = TaskDialogCommonButtons.Close,
+                };
+                td.Show();
                 return Result.Failed;
             }
+        }
+
+        /// <summary>A plain, friendly message (title + what to do).</summary>
+        static void ShowInfo(string instruction, string whatToDo)
+        {
+            new TaskDialog("DMC Remapper")
+            {
+                MainIcon = TaskDialogIcon.TaskDialogIconInformation,
+                MainInstruction = instruction,
+                MainContent = whatToDo,
+                CommonButtons = TaskDialogCommonButtons.Close,
+            }.Show();
         }
 
         static Level LevelByName(Document doc, string name) =>
@@ -245,7 +268,7 @@ namespace DMCRemapper.Commands
             }
             catch (OperationCanceledException)
             {
-                session.Message = "Cancelled. Everything was rolled back: nothing was changed in the model.";
+                session.Message = "Stopped. Everything was undone: nothing was changed in the model.";
                 session.MessageIsWarning = true;
                 return null;
             }

@@ -6,12 +6,15 @@ Smart Revit add-in that converts AutoCAD blocks into hosted MEP families (slab, 
 
 > Formerly **SmartHost MEP** (and before that **CAD2Revit Family Mapper**). Installing DMC Remapper removes the old add-in, and models made with an older version keep working (their reference planes and Comments are still recognised).
 
-[![Build](https://github.com/ahmedel0865-lab/SmartHost-MEP/actions/workflows/build.yml/badge.svg)](https://github.com/ahmedel0865-lab/SmartHost-MEP/actions/workflows/build.yml)
+[![Build](https://github.com/ahmedel0865-lab/CAD2Revit-Family-Mapper/actions/workflows/build.yml/badge.svg)](https://github.com/ahmedel0865-lab/CAD2Revit-Family-Mapper/actions/workflows/build.yml)
 ![Revit 2022-2026](https://img.shields.io/badge/Revit-2022%E2%80%932026-2060B0)
 ![License MIT](https://img.shields.io/badge/license-MIT-green)
 
 **Turn the blocks in a linked DWG into real Revit families, in one window.**
 Built for electrical / MEP shop drawings (lighting, power, fire alarm, ELV). It's a standalone Revit add-in, so no pyRevit, Dynamo or Excel is needed.
+
+<p align="center"><img src="docs/images/mapping-window-light.png" alt="DMC Remapper mapping window (mockup)" width="860"></p>
+<p align="center"><sub>Mockup of the mapping window, drawn from the add-in's own layout and colours. It is not a Revit screenshot.</sub></p>
 
 Instead of placing hundreds of light fixtures, sockets and detectors by hand over a CAD background, you map each CAD block to a Revit family type once. The tool places every instance at the right location, rotation, level and height, hosted on ceilings, walls or reference planes as you choose.
 
@@ -21,14 +24,14 @@ flowchart LR
     B --> C[Mapping window<br/>DWG · Level · Host default<br/>one row per block: family · host · elevation]
     C --> D[Preview<br/>nothing is changed]
     D -->|adjust| C
-    D --> E[Run<br/>one Ctrl+Z undoes it]
+    D --> E[Place families<br/>one Ctrl+Z undoes it]
     E --> F[Summary + CSV log]
 ```
 
 ## Contents
 - [The DMC Remapper ribbon](#the-dmc-remapper-ribbon)
 - [Features](#features)
-- [Requirements](#requirements) · [Installation](#installation) · [Quick start](#quick-start)
+- [Requirements](#requirements) · [Installation](#installation) · [Quick start](#quick-start) · [Screenshots](#screenshots)
 - [Ceiling vs Slab vs Reference Plane](#ceiling-vs-slab-vs-reference-plane-which-host-to-use)
 - [Mapping file](#mapping-file) · [Project structure](#project-structure) · [Building from source](#building-from-source)
 - [Performance](#performance) · [Limitations](#limitations-short) · [Roadmap](#roadmap)
@@ -41,12 +44,16 @@ flowchart LR
 | Host Placement | **Place Families** | Pick the DWG, then map, preview and place everything in the mapping window. |
 | Host Placement | **Fix Host Line** | Click a placed element, then the DWG line it should sit on: it moves onto a vertical plane on that line. Option: every element of the same block on that line. |
 | Tools | **Settings** | Opens `settings.ini` (tolerances, host search distances, fallbacks) in Notepad. |
-| Tools | **Help** | Version, user guide, and quick links to the logs and the saved project mappings. |
+| Tools | **Help** | User guide, and quick links to the logs and the saved project mappings. |
+| Tools | **About** | Name, version and developer, with a link to this guide. |
+
+![The DMC Remapper ribbon tab (mockup)](docs/images/ribbon.png)
 
 ## Features
 
 **Mapping window**
-- **One window, top to bottom**: header (DWG, level, block types and instances), setup row (**DWG**, **Level**, **Host default**), search box with **All / Mapped / Unmapped** chips, the grid, a live summary (*12 mapped, 6 skipped, 590 elements will be placed*), a collapsible **Advanced** section and the footer (Load / Save; **Preview**, **Run**, Cancel). Preview and Run show their progress bar and Cancel inside the window.
+- **One window, three numbered steps**: a header with the logo, name, version and **About**; **1 Choose the drawing** (**DWG**, **Level**, **Host default**); **2 Map blocks to families** (search, **All / Mapped / Unmapped** chips, **Auto-match families**, the grid); a live summary (*21 of 24 blocks mapped · 1,296 elements will be placed*); **3 Check and place** (**Advanced options**, then **Open / Save mapping**, **Preview**, **Place families**, **Close**). Every button has an icon and a tooltip. Preview and Place families show a progress bar with **Stop** inside the window.
+- **Clear empty states**: when the search or a chip hides every row, the grid says why and offers **Show all blocks**. When no families are loaded in the project, the window says so and how to load them.
 - **Follows Revit's light or dark theme** (Revit 2024+), with calm, eye-friendly colours: warm off-white or dark blue-grey backgrounds, one muted slate-blue accent, soft status colours, WCAG AA contrast. Remembers its size, position, column widths, shown columns and whether Advanced is open.
 - **2D symbol preview** (*Columns > Symbol preview panel*): hover over or select a block to see its CAD symbol, size and count. Hovering the block name shows it as a tooltip too.
 - One row per unique CAD block (e.g. `SMOKE-DET (42)`), **grouped by category**: Electrical, Mechanical, Plumbing, Architectural, Structural, Annotation, Other.
@@ -54,14 +61,14 @@ flowchart LR
 - **Search** (Ctrl+F) and **All / Mapped / Unmapped** filter chips. Skipped rows are greyed out.
 - Grid columns: **Block** (name and count), **Revit Family : Type**, **Host**, **Elevation (mm)**. Rotation, Facing, Level, Category, Place At, Score, Source View, Top 3 Candidates and Detected Host are under **Columns**.
 - **Inline validation**: an invalid elevation or rotation gets a red cell with the reason as tooltip; Preview and Run stay disabled until it is fixed.
-- Keys: **Enter** = Preview, **Ctrl+Enter** = Run, **Esc** = Cancel, **Ctrl+F** = search, **Del** = skip the selected rows.
+- Keys: **Enter** = Preview, **Ctrl+Enter** = Place families, **Esc** = Close, **Ctrl+F** = search, **Del** = skip the selected rows.
 - **Searchable family dropdown** (electrical categories): type part of a name to filter.
 - **Revit Family starts at `(Skip)`** every time the tool opens, so you pick the families for this run yourself. **Clear All Families** sets every row back to `(Skip)`.
 - **Auto-match by symbol**: compares each block's 2D symbol with the symbol of every loaded family (its plan view, *Front* or *Back* view, or the outline of its 3D geometry), at any size, rotated or mirrored, and selects the family scoring 80 or more. The grid shows the **Score**, the **Source View** and the **Top 3 Candidates** to choose from. Close calls are selected and listed in Needs Review as *Ambiguous symbol match*. Families you pick by hand are remembered and used first next time. Only loadable families are opened, and their symbols are cached in `%TEMP%\DMCRemapper\SymbolCache`. Blocks without line work are still matched by name (`SMOKE-DET` → *Smoke Detector*).
 - **Level + elevation per row**: different blocks can go on different levels in one run.
 - **Edit many rows at once**: select rows with **Ctrl+click** (add/remove one row), **Shift+click** (a range) or **Ctrl+A**. A bar appears above the grid to set **Family**, **Host** and **Elevation** on all of them, or change a cell in one selected row to change them all. Right-click: *Apply this row to selected*, *Skip selected*, *Copy settings from this row*, *Paste settings to selected*.
 - Groups the per-instance block names of **DWGs exported from Revit** (`Family - Type-<id>-<view>`) into one row per type.
-- **Remembers per project** Elevation From Level, Host Type, Rotation, Facing, Level and the Slab (above) / Ceiling search range and fallback height, but not the families. Load / Save mappings as **.xlsx or .csv**; **Load...** is the only way families are filled in from a file.
+- **Remembers per project** Elevation From Level, Host Type, Rotation, Facing, Level and the Slab (above) / Ceiling search range and fallback height, but not the families. Open / Save mappings as **.xlsx or .csv**; **Open mapping...** is the only way families are filled in from a file.
 
 **Placement and hosting**
 - Places families at the block insertion points with the CAD rotation (plus a per-row adjustment). DWG units, link position, rotation and shared coordinates are handled automatically.
@@ -98,7 +105,7 @@ flowchart LR
 - **Preview** runs the full placement and undoes it, so its counts match a real run.
 - **Duplicate protection** per level: before a Run, if elements are already at the block locations (same family, or Comments written by an earlier run), the tool asks *"X elements already exist at these locations"*: **Skip them** (default), **Place anyway** or **Cancel**.
 - **One transaction**: a single Ctrl+Z undoes a whole run.
-- **Fast on big drawings**: hosts are found from face/wall indexes built once (not one ray per block), and level-based families are created in batches. A progress bar with **Cancel** is shown (Cancel rolls everything back), and a **Timings** table shows where the time went. See [Performance](#performance).
+- **Fast on big drawings**: hosts are found from face/wall indexes built once (not one ray per block), and level-based families are created in batches. A progress bar with **Stop** is shown (Stop rolls everything back), and a **Timings** table shows where the time went. See [Performance](#performance).
 - Summary per family type, unmapped blocks and failures with reasons; a **CSV log** of every block with Element ID, level, host, coordinates and rotation.
 - Leaves the **Comments** parameter empty. To have the block name written there (`DMC: <block>`), set `WriteComments = true` in settings.ini.
 
@@ -107,25 +114,33 @@ flowchart LR
 - Nothing else: no pyRevit, no Dynamo, no Excel
 
 ## Installation
-1. Download **`DMCRemapper-<version>.zip`** from the [download](download/) folder, the [Releases](https://github.com/ahmedel0865-lab/SmartHost-MEP/releases) page, or the latest run in the [Actions](https://github.com/ahmedel0865-lab/SmartHost-MEP/actions) tab (*Artifacts*).
+1. Download **`DMCRemapper-<version>.zip`** from the [download](download/) folder, the [Releases](https://github.com/ahmedel0865-lab/CAD2Revit-Family-Mapper/releases) page, or the latest run in the [Actions](https://github.com/ahmedel0865-lab/CAD2Revit-Family-Mapper/actions) tab (*Artifacts*).
 2. Close Revit, unzip, and double-click **`Install.bat`**. It installs for every Revit 2022–2026 on the PC, for the current user; no admin rights are needed.
 3. Start Revit and click **Always Load** when asked about the add-in. A **DMC Remapper** tab appears.
 
 Uninstall: `Uninstall.bat`. Manual install and details: [docs/USAGE.md](docs/USAGE.md#0-install-once).
 
 ## Quick start
-1. Load your families (face-based for hosted devices) and link the DWG in the target floor plan.
-2. **DMC Remapper > Place Families**. The mapping window opens straight away with a DWG already chosen: the one selected in Revit, else the one used last time. Change it with the **DWG** dropdown or **Pick in view**, and set the **Level** and **Host default** on the same row.
-3. In the mapping window, pick a family for each CAD block (type to search; click **Auto-match** to pre-select families with the same symbol, or **Load...** a saved mapping), set the level, elevation and Host Type (see [Ceiling vs Slab vs Reference Plane](#ceiling-vs-slab-vs-reference-plane-which-host-to-use)). To set many rows at once, select them (Ctrl/Shift+click, Ctrl+A) and use the bar that appears above the grid, or right-click. Leave `(Skip)` for blocks you don't want.
-4. **Preview** (Enter) > check the result and the *Detected Host* column > **Run** (Ctrl+Enter). One Ctrl+Z undoes it all.
+1. **Prepare the model.** Load your families (face-based for hosted devices) and link the DWG in the target floor plan (*Insert > Link CAD*).
+2. **Open the tool.** *DMC Remapper > Place Families*. The window opens with a DWG already chosen (the one selected in Revit, else the one used last time).
+3. **Step 1, choose the drawing.** Check the **DWG** (or click **Pick DWG in view**), the **Level** and the **Host default**.
+4. **Step 2, map blocks to families.** Pick a family type for each CAD block (type to search), or click **Auto-match families**, or **Open mapping...** to reuse a saved one. Set the Host and Elevation (see [Ceiling vs Slab vs Reference Plane](#ceiling-vs-slab-vs-reference-plane-which-host-to-use)). To set many rows at once, select them (Ctrl/Shift+click, Ctrl+A) and use the bar above the grid. Leave `(Skip)` for blocks you don't want.
+5. **Step 3, check and place.** Click **Preview** (Enter): nothing is changed, and the summary shows what would be placed. Then click **Place families** (Ctrl+Enter). A summary shows how many were placed, how many were not and why, and which ones to check. One Ctrl+Z undoes the whole run.
 
-<!-- Screenshots: replace the placeholders below with real captures (docs/images/). -->
-| Mapping window (light) | Mapping window (dark) |
+## Screenshots
+> These images are **mockups** drawn from the add-in's own layout, wording and colour tables (`UI/Theme.cs`). They are not captured from Revit, and the drawing and family names in them are examples.
+
+| Mapping window, light theme | Mapping window, dark theme |
 |---|---|
-| ![Mapping window, light theme](docs/images/mapping-window-light.png) | ![Mapping window, dark theme](docs/images/mapping-window-dark.png) |
-| ![Bulk edit of selected rows](docs/images/mapping-window-bulk-edit.png) | ![Result and Needs Review](docs/images/result-needs-review.png) |
+| ![Mapping window, light theme (mockup)](docs/images/mapping-window-light.png) | ![Mapping window, dark theme (mockup)](docs/images/mapping-window-dark.png) |
+| **Summary after Place families** | **About** |
+| ![Summary window (mockup)](docs/images/summary.png) | ![About window (mockup)](docs/images/about.png) |
 
-Next time in the same project, the mapping window remembers elevations, host types, rotation, facing and levels. Every Revit Family starts at `(Skip)`, so you only re-pick the families (or use **Load...**).
+Progress while placing (with **Stop**):
+
+![Progress bar (mockup)](docs/images/progress.png)
+
+Next time in the same project, the mapping window remembers elevations, host types, rotation, facing and levels. Every Revit Family starts at `(Skip)`, so you only re-pick the families (or use **Open mapping...**).
 
 - Full guide: [docs/USAGE.md](docs/USAGE.md)
 - Test on a small sample first: [docs/TESTING.md](docs/TESTING.md)

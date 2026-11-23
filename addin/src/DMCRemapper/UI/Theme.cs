@@ -165,10 +165,75 @@ namespace DMCRemapper.UI
             return t;
         }
 
-        /// <summary>Button: plain, or the accent "primary" one.</summary>
-        public static Button Button(FrameworkElement owner, string text, RoutedEventHandler click, string tooltip = null, bool primary = false)
+        // ---- icons ------------------------------------------------------------------------------
+        // Small line icons from the Segoe MDL2 Assets font that ships with Windows 10/11, so no image
+        // files are needed and they take the text colour of the button (light and dark theme).
+
+        public static readonly FontFamily IconFont = new FontFamily("Segoe MDL2 Assets");
+
+        /// <summary>Icon codes (Segoe MDL2 Assets).</summary>
+        public static class Icons
         {
-            var b = new Button { Content = text, Margin = new Thickness(0, 0, Space, 0), MinWidth = 88 };
+            public const string Pick = "", Search = "", Magic = "", Columns = "";
+            public const string Apply = "", Skip = "", Open = "", Save = "";
+            public const string Preview = "", Place = "", Close = "", Stop = "";
+            public const string Details = "", Copy = "", Folder = "", Select = "";
+            public const string Export = "", Info = "", Help = "", Guide = "";
+            public const string Done = "", Warning = "", Empty = "", Filter = "";
+        }
+
+        /// <summary>One icon as text (inherits the foreground colour of its parent).</summary>
+        public static TextBlock Glyph(string code, double size = 13)
+        {
+            return new TextBlock
+            {
+                Text = code, FontFamily = IconFont, FontSize = size, FontWeight = FontWeights.Normal,
+                VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+            };
+        }
+
+        /// <summary>Button content: icon, then the label.</summary>
+        public static StackPanel IconLabel(string icon, string text)
+        {
+            var p = new StackPanel { Orientation = Orientation.Horizontal };
+            var g = Glyph(icon, 13);
+            g.Margin = new Thickness(0, 1, Space * 0.75, 0);
+            p.Children.Add(g);
+            p.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            return p;
+        }
+
+        /// <summary>Numbered step title: "(1) Choose the drawing   hint".</summary>
+        public static FrameworkElement StepHeader(int number, string title, string hint)
+        {
+            var dock = new DockPanel { Margin = new Thickness(0, 0, 0, Space), LastChildFill = true };
+            var num = new TextBlock
+            {
+                Text = number.ToString(), FontSize = SmallSize, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            };
+            num.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Accent");
+            var circle = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Child = num, BorderThickness = new Thickness(1) };
+            circle.SetResourceReference(Border.BackgroundProperty, "Sh.AccentSoft");
+            circle.SetResourceReference(Border.BorderBrushProperty, "Sh.Accent");
+            dock.Children.Add(circle);
+            var t = Text(title, 14, bold: true);
+            t.Margin = new Thickness(Space, 0, 0, 0);
+            dock.Children.Add(t);
+            if (!string.IsNullOrEmpty(hint))
+            {
+                var h = Text(hint, LabelSize, muted: true);
+                h.Margin = new Thickness(1.5 * Space, 1, 0, 0);
+                h.TextTrimming = TextTrimming.CharacterEllipsis;
+                dock.Children.Add(h);
+            }
+            return dock;
+        }
+
+        /// <summary>Button: plain, or the accent "primary" one; optional icon in front of the label.</summary>
+        public static Button Button(FrameworkElement owner, string text, RoutedEventHandler click, string tooltip = null, bool primary = false, string icon = null)
+        {
+            var b = new Button { Content = icon == null ? (object)text : IconLabel(icon, text), Margin = new Thickness(0, 0, Space, 0), MinWidth = 88 };
             if (primary)
             {
                 var st = Named(owner, "Sh.Primary");

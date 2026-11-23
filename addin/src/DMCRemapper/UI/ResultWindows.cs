@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using DMCRemapper.Core;
@@ -85,11 +86,12 @@ namespace DMCRemapper.UI
     {
         const double S = Theme.Space;
 
-        public ResultWindow(SimpleReport report, string detailsText, string logPath, string footnote = null, Window owner = null)
+        /// <param name="reviewCount">Elements listed in Needs Review after this run (-1 = not known, e.g. Preview).</param>
+        public ResultWindow(SimpleReport report, string detailsText, string logPath, string footnote = null, Window owner = null, int reviewCount = -1)
         {
-            Dialogs.Prepare(this, report.Preview ? "DMC Remapper - Preview" : "DMC Remapper - Done", 680, 520, owner);
-            MinWidth = 480;
-            MinHeight = 340;
+            Dialogs.Prepare(this, report.Preview ? "DMC Remapper - Preview summary" : "DMC Remapper - Summary", 700, 580, owner);
+            MinWidth = 520;
+            MinHeight = 400;
 
             var root = new Grid { Margin = new Thickness(2 * S) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -97,9 +99,17 @@ namespace DMCRemapper.UI
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var head = Dialogs.Headline(report.Headline, report.AllPlaced, report.Preview ? "Preview: nothing was changed in the model." : null);
-            Grid.SetRow(head, 0);
-            root.Children.Add(head);
+            var top = new StackPanel();
+            top.Children.Add(Dialogs.Headline(report.Headline, report.AllPlaced,
+                report.Preview ? "Preview only: nothing was changed in the model." :
+                report.AllPlaced ? "Every mapped block was placed." : "Some blocks were not placed. The reasons are listed below."));
+            var tiles = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 2 * S) };
+            tiles.Children.Add(Tile(report.Placed, report.Preview ? "would be placed" : "placed", report.Placed > 0 ? "Good" : null));
+            tiles.Children.Add(Tile(report.NotPlaced, report.Preview ? "would not be placed" : "not placed", report.NotPlaced > 0 ? "Danger" : null));
+            if (reviewCount >= 0) tiles.Children.Add(Tile(reviewCount, "to check (Needs Review)", reviewCount > 0 ? "Warn" : null));
+            top.Children.Add(tiles);
+            Grid.SetRow(top, 0);
+            root.Children.Add(top);
 
             var body = Dialogs.ReadOnlyText(BodyText(report, footnote));
             body.BorderThickness = new Thickness(0);
@@ -110,11 +120,13 @@ namespace DMCRemapper.UI
             var details = Dialogs.ReadOnlyText(detailsText, mono: true);
             details.Height = 240;
             var links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, S, 0, 0) };
-            links.Children.Add(Theme.Button(this, "Copy", (o, e) => { try { Clipboard.SetText(details.Text); } catch (Exception) { } }));
+            links.Children.Add(Theme.Button(this, "Copy", (o, e) => { try { Clipboard.SetText(details.Text); } catch (Exception) { } },
+                "Copy these details (to send with a question)", icon: Theme.Icons.Copy));
             if (logPath != null && File.Exists(logPath))
             {
-                links.Children.Add(Theme.Button(this, "Open log", (o, e) => Dialogs.Start(this, logPath)));
-                links.Children.Add(Theme.Button(this, "Log folder", (o, e) => Dialogs.Start(this, "explorer.exe", "/select,\"" + logPath + "\"")));
+                links.Children.Add(Theme.Button(this, "Open log", (o, e) => Dialogs.Start(this, logPath), "Open the CSV log of this run (one line per block)", icon: Theme.Icons.Details));
+                links.Children.Add(Theme.Button(this, "Show log folder", (o, e) => Dialogs.Start(this, "explorer.exe", "/select,\"" + logPath + "\""),
+                    "Open the folder that holds the logs", icon: Theme.Icons.Folder));
             }
             var detailPanel = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, S, 0, 0) };
             detailPanel.Children.Add(details);
@@ -128,12 +140,12 @@ namespace DMCRemapper.UI
             {
                 bool show = detailPanel.Visibility != Visibility.Visible;
                 detailPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                toggle.Content = show ? "Hide details" : "Show details";
-                if (show && Height < 700) Height = 760;
-            }, "Timings, warnings and the log file");
+                toggle.Content = Theme.IconLabel(Theme.Icons.Details, show ? "Hide details" : "Show details");
+                if (show && Height < 760) Height = 820;
+            }, "Technical details: timings, element ids and the log file", icon: Theme.Icons.Details);
             DockPanel.SetDock(toggle, Dock.Left);
             footer.Children.Add(toggle);
-            var close = Theme.Button(this, "Close", (o, e) => Close(), primary: true);
+            var close = Theme.Button(this, "Close", (o, e) => Close(), report.Preview ? "Back to the mapping window" : "Close the summary", primary: true);
             close.Margin = new Thickness(0);
             close.IsDefault = true;
             DockPanel.SetDock(close, Dock.Right);
@@ -144,7 +156,24 @@ namespace DMCRemapper.UI
             Loaded += (o, e) => close.Focus();
         }
 
-        /// <summary>"What was done" per family, then "Warnings" only if there are any.</summary>
+        /// <summary>Big number with a label; colour = "Good" / "Danger" / "Warn", or null for neutral.</summary>
+        Border Tile(int value, string label, string tone)
+        {
+            var stack = new StackPanel();
+            var n = Theme.Text(value.ToString("N0"), 24, bold: true);
+            n.HorizontalAlignment = HorizontalAlignment.Left;
+            n.SetResourceReference(TextBlock.ForegroundProperty, tone == null ? "Sh.Text" : "Sh." + tone);
+            stack.Children.Add(n);
+            var l = Theme.Text(label, Theme.LabelSize, muted: true);
+            l.HorizontalAlignment = HorizontalAlignment.Left;
+            stack.Children.Add(l);
+            var b = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Padding = new Thickness(2 * S, 1.5 * S, 2 * S, 1.5 * S), Child = stack, Margin = new Thickness(0, 0, S, 0) };
+            b.SetResourceReference(Border.BackgroundProperty, tone == null ? "Sh.Surface" : "Sh." + tone + "Soft");
+            b.SetResourceReference(Border.BorderBrushProperty, "Sh.Border");
+            return b;
+        }
+
+        /// <summary>"What was done" per family, why blocks were not placed, then "Warnings" only if there are any.</summary>
         public static string BodyText(SimpleReport report, string footnote = null)
         {
             var lines = new List<string>();
@@ -156,10 +185,18 @@ namespace DMCRemapper.UI
             int width = report.ByFamily.Count == 0 ? 0 : report.ByFamily.Max(kv => kv.Value.ToString().Length);
             foreach (var kv in report.ByFamily)
                 lines.Add("   " + kv.Value.ToString().PadLeft(width) + "  x  " + kv.Key);
+            if (report.NotPlacedReasons.Count > 0)
+            {
+                lines.Add("");
+                lines.Add(report.Preview ? "Why some would not be placed:" : "Why some were not placed:");
+                int w = report.NotPlacedReasons.Max(kv => kv.Value.ToString().Length);
+                foreach (var kv in report.NotPlacedReasons)
+                    lines.Add("   " + kv.Value.ToString().PadLeft(w) + "  x  " + kv.Key);
+            }
             if (report.Warnings.Count > 0)
             {
                 lines.Add("");
-                lines.Add($"Warnings ({report.Warnings.Count}):");
+                lines.Add($"Details per block ({report.Warnings.Count}):");
                 lines.AddRange(report.Warnings.Select(w => "   - " + w));
             }
             if (!string.IsNullOrEmpty(footnote))
@@ -195,9 +232,10 @@ namespace DMCRemapper.UI
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var head = Dialogs.Headline($"{items.Count} element(s) to check", false,
-                "No slab, ceiling or wall in range (placed on a fallback plane or level-based), moved more than 200 mm to reach a face, " +
-                "hosted in a linked model, or placed farther than the review distance. Click a row to select and zoom to it in Revit.");
+            var head = Dialogs.Headline($"{items.Count} {(items.Count == 1 ? "element" : "elements")} to check", false,
+                "These were placed, but a quick look is worth it: no slab, ceiling or wall was found nearby, the element moved more than 200 mm " +
+                "to reach a face, it is hosted in a linked model, or it is farther than the review distance from its CAD block. " +
+                "Click a row to select it and zoom to it in Revit.");
             Grid.SetRow(head, 0);
             root.Children.Add(head);
 
@@ -231,15 +269,15 @@ namespace DMCRemapper.UI
 
             var footer = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 2 * S, 0, 0) };
             var left = new StackPanel { Orientation = Orientation.Horizontal };
-            left.Children.Add(Theme.Button(this, "Select all in Revit", (o, e) => SelectRows(_items), "Select every listed element in Revit"));
+            left.Children.Add(Theme.Button(this, "Select all in Revit", (o, e) => SelectRows(_items), "Select every listed element in Revit", icon: Theme.Icons.Select));
             Button copy = null;
             copy = Theme.Button(this, "Copy IDs", (o, e) =>
             {
                 var ids = NeedsReview.CopyIds(_items);
-                if (ids.Length > 0) try { Clipboard.SetText(ids); copy.Content = "Copied"; } catch (Exception) { }
-            }, "Copy the element ids (for Select by ID)");
+                if (ids.Length > 0) try { Clipboard.SetText(ids); copy.Content = Theme.IconLabel(Theme.Icons.Apply, "Copied"); } catch (Exception) { }
+            }, "Copy the element ids (for Manage > Select by ID)", icon: Theme.Icons.Copy);
             left.Children.Add(copy);
-            left.Children.Add(Theme.Button(this, "Export to Excel...", (o, e) => Export(), "Save the list as XLSX or CSV"));
+            left.Children.Add(Theme.Button(this, "Export to Excel...", (o, e) => Export(), "Save the list as XLSX or CSV", icon: Theme.Icons.Export));
             DockPanel.SetDock(left, Dock.Left);
             footer.Children.Add(left);
             var close = Theme.Button(this, "Close", (o, e) => Close(), primary: true);
@@ -268,7 +306,7 @@ namespace DMCRemapper.UI
             var ids = rows.Where(r => r.ElementId.HasValue).Select(r => r.ElementId.Value).ToList();
             if (ids.Count == 0) return;
             try { _select(ids); }
-            catch (Exception ex) { MessageBox.Show(this, "Could not select in Revit:\n" + ex.Message, "DMC Remapper"); }
+            catch (Exception ex) { MessageBox.Show(this, "These elements could not be selected in Revit (they may have been deleted).\n\nDetails: " + ex.Message, "DMC Remapper"); }
         }
 
         void Export()
@@ -287,7 +325,8 @@ namespace DMCRemapper.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Could not save:\n" + ex.Message, "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, "The list could not be saved. If the file is open in Excel, close it and try again.\n\nDetails: " + ex.Message,
+                    "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

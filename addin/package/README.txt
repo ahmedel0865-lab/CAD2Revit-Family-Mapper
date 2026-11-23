@@ -22,14 +22,14 @@ UNINSTALL
 USE
   1. Load your families (face-based for ceiling/wall devices) and link the DWG
      in the floor plan of the target level.
-  2. DMC Remapper > Place Families > choose the DWG > Next.
-  3. Mapping window: one row per CAD block name. Pick the Revit family for
-     each block (type in the box to search; close matches are pre-selected),
-     set Elevation From Level (mm), optionally Rotation and Host Type.
+  2. DMC Remapper > Place Families. The window opens on a DWG already.
+  3. Step 1: check the DWG, the Level and the Host default.
+     Step 2: pick the Revit family for each CAD block (type in the box to
+     search, or click Auto-match families), set Elevation (mm) and Host.
      (Skip) = do not place.
-  4. Preview (nothing is changed; closing the result returns to the grid),
-     then Run. One Ctrl+Z undoes the whole run.
-  5. The grid is remembered per project. Load/Save Mapping reads and writes
+  4. Step 3: Preview (nothing is changed; closing the summary returns to
+     the grid), then Place families. One Ctrl+Z undoes the whole run.
+  5. The grid is remembered per project. Open/Save mapping reads and writes
      xlsx/csv files (example: templates\mapping_template.xlsx).
   6. Logs: Documents\DMCRemapper\Logs\<project>\
 
