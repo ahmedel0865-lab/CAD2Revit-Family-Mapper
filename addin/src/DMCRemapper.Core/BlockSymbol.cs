@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 
 namespace DMCRemapper.Core
 {
@@ -102,6 +104,59 @@ namespace DMCRemapper.Core
                 result.Add(q);
             }
             return result;
+        }
+        // ---- text form (preview cache) ----------------------------------------------------
+
+        /// <summary>Compact text: paths split by ';', coordinates by ',' (0.0001 precision), then
+        /// '|' and the element counts. Round-trips through <see cref="FromText"/>.</summary>
+        public string ToText()
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var sb = new StringBuilder();
+            for (int k = 0; k < Paths.Count; k++)
+            {
+                if (k > 0) sb.Append(';');
+                var p = Paths[k];
+                for (int i = 0; i < p.Length; i++)
+                {
+                    if (i > 0) sb.Append(',');
+                    sb.Append(Math.Round(p[i], 4).ToString("0.####", inv));
+                }
+            }
+            sb.Append('|').Append(Lines).Append(',').Append(Arcs).Append(',').Append(Circles);
+            return sb.ToString();
+        }
+
+        /// <summary>Reads <see cref="ToText"/>; null when the text is damaged.</summary>
+        public static BlockSymbol FromText(string text)
+        {
+            if (text == null) return null;
+            var inv = CultureInfo.InvariantCulture;
+            var sym = new BlockSymbol();
+            var parts = text.Split('|');
+            try
+            {
+                foreach (var path in parts[0].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var f = path.Split(',');
+                    var xy = new double[f.Length];
+                    for (int i = 0; i < f.Length; i++) xy[i] = double.Parse(f[i], NumberStyles.Float, inv);
+                    if (!sym.AddPath(xy)) break;
+                }
+                if (parts.Length > 1)
+                {
+                    var c = parts[1].Split(',');
+                    if (c.Length == 3)
+                    {
+                        sym.Lines = int.Parse(c[0], inv);
+                        sym.Arcs = int.Parse(c[1], inv);
+                        sym.Circles = int.Parse(c[2], inv);
+                    }
+                }
+            }
+            catch (FormatException) { return null; }
+            catch (OverflowException) { return null; }
+            return sym;
         }
     }
 }

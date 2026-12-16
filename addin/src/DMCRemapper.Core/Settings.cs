@@ -48,6 +48,7 @@ namespace DMCRemapper.Core
         public string ShownColumns = "";               // optional columns shown (Columns menu)
         public bool AdvancedOpen = false;
         public string FamilyCategory = "";            // Family category filter of the mapping window ("" = all)
+        public bool PreviewPanelIntroduced = false;    // 0.41: the preview panel is shown once for everyone
 
         public static string DefaultPath =>
             Path.Combine(AppStorage.Root, "settings.ini");
@@ -121,6 +122,7 @@ namespace DMCRemapper.Core
                 case "showncolumns": ShownColumns = val; break;
                 case "advancedopen": AdvancedOpen = B(AdvancedOpen); break;
                 case "familycategory": FamilyCategory = val; break;
+                case "previewpanelintroduced": PreviewPanelIntroduced = B(PreviewPanelIntroduced); break;
             }
         }
 
@@ -200,6 +202,7 @@ namespace DMCRemapper.Core
             sb.AppendLine("ShownColumns = " + ShownColumns);
             sb.AppendLine("AdvancedOpen = " + Bo(AdvancedOpen));
             sb.AppendLine("FamilyCategory = " + FamilyCategory);
+            sb.AppendLine("PreviewPanelIntroduced = " + Bo(PreviewPanelIntroduced));
             return sb.ToString();
         }
 

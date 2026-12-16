@@ -476,6 +476,13 @@ namespace DMCRemapper.UI
         UIElement BuildBody()
         {
             foreach (var k in (_settings.ShownColumns ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) _shown.Add(k.Trim());
+            if (!_settings.PreviewPanelIntroduced)
+            {
+                // 0.41 adds the family preview: show the panel once for everyone (it can be hidden again).
+                _shown.Add("preview");
+                _settings.PreviewPanelIntroduced = true;
+                SaveShown();
+            }
             _showPreviewPanel = _shown.Contains("preview");
             SetUpRowView();
             BuildGrid();
@@ -572,13 +579,14 @@ namespace DMCRemapper.UI
                 menu.Items.Add(item);
             }
             menu.Items.Add(new Separator());
-            var preview = new MenuItem { Header = "Symbol preview panel", IsCheckable = true, IsChecked = _showPreviewPanel };
+            var preview = new MenuItem { Header = "Preview panel (block and family)", IsCheckable = true, IsChecked = _showPreviewPanel };
             preview.Click += (o, e) =>
             {
                 _showPreviewPanel = preview.IsChecked;
                 _previewPanel.Visibility = _showPreviewPanel ? Visibility.Visible : Visibility.Collapsed;
                 if (_showPreviewPanel) _shown.Add("preview"); else _shown.Remove("preview");
                 SaveShown();
+                ShowPreview(null);
             };
             menu.Items.Add(preview);
             return menu;
@@ -866,36 +874,75 @@ namespace DMCRemapper.UI
             });
         }
 
-        // ---- Symbol preview panel (optional) ----------------------------------------------
+        // ---- Preview panel (optional): CAD block and Revit family side by side --------------
 
-        readonly Image _previewImage = new Image { Width = 200, Height = 200, Stretch = Stretch.Uniform };
+        const double PreviewBox = 150;
+        readonly Image _previewImage = new Image { Width = PreviewBox, Height = PreviewBox, Stretch = Stretch.Uniform };
         readonly TextBlock _previewName = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, S, 0, 2) };
         readonly TextBlock _previewInfo = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        readonly TextBlock _previewEmpty = new TextBlock
+        readonly TextBlock _previewEmpty = EmptyText();
+
+        readonly Image _familyImage = new Image { Width = PreviewBox, Height = PreviewBox, Stretch = Stretch.Uniform };
+        readonly TextBlock _familyName = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, S, 0, 2) };
+        readonly TextBlock _familyInfo = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _familyEmpty = EmptyText();
+        readonly TextBlock _familyTitle = Theme.Text("REVIT FAMILY", Theme.SmallSize, muted: true, bold: true);
+
+        /// <summary>The family under the mouse in an open Revit Family list (null: none).</summary>
+        FamilyOption _hoverFamily;
+        /// <summary>The row whose family list is open (its block stays in the panel meanwhile).</summary>
+        BlockRow _hoverRow;
+        /// <summary>Family images, drawn once per family.</summary>
+        readonly Dictionary<string, (ImageSource Image, FamilyPreview Preview)> _familyImages =
+            new Dictionary<string, (ImageSource, FamilyPreview)>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Opening a family takes a moment: it waits until the mouse rests on it.</summary>
+        DispatcherTimer _familyTimer;
+        string _pendingFamily;
+
+        static TextBlock EmptyText() => new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(1.5 * S),
+            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = Theme.SmallSize,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(S),
         };
+
+        Border Frame(Image image, TextBlock empty)
+        {
+            var frame = new Grid { Width = PreviewBox + 16, Height = PreviewBox + 16 };
+            frame.Children.Add(image);
+            frame.Children.Add(empty);
+            var framed = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = frame, Margin = new Thickness(0, S, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+            framed.SetResourceReference(Border.BorderBrushProperty, "Sh.Border");
+            framed.SetResourceReference(Border.BackgroundProperty, "Sh.Bg");
+            return framed;
+        }
 
         Border BuildPreviewPanel()
         {
-            _previewInfo.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
-            _previewEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
-            var frame = new Grid { Width = 216, Height = 216 };
-            frame.Children.Add(_previewImage);
-            frame.Children.Add(_previewEmpty);
-            var framed = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = frame };
-            framed.SetResourceReference(Border.BorderBrushProperty, "Sh.Border");
-            framed.SetResourceReference(Border.BackgroundProperty, "Sh.Bg");
+            foreach (var t in new[] { _previewInfo, _previewEmpty, _familyInfo, _familyEmpty })
+                t.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
             var stack = new StackPanel();
-            stack.Children.Add(Theme.Text("SYMBOL PREVIEW", Theme.SmallSize, muted: true, bold: true));
-            framed.Margin = new Thickness(0, S, 0, 0);
-            stack.Children.Add(framed);
+            stack.Children.Add(Theme.Text("CAD BLOCK", Theme.SmallSize, muted: true, bold: true));
+            stack.Children.Add(Frame(_previewImage, _previewEmpty));
             stack.Children.Add(_previewName);
             stack.Children.Add(_previewInfo);
+            _familyTitle.Margin = new Thickness(0, 2 * S, 0, 0);
+            stack.Children.Add(_familyTitle);
+            stack.Children.Add(Frame(_familyImage, _familyEmpty));
+            stack.Children.Add(_familyName);
+            stack.Children.Add(_familyInfo);
             ShowPreview(null);
-            var card = Theme.Card(stack, new Thickness(1.5 * S));
-            card.Width = 252;
+
+            // Hovering a family in any Revit Family list (grid rows and the selection bar) shows it here.
+            AddHandler(FilterComboBox.ItemHoveredEvent, new EventHandler<ItemHoveredEventArgs>((o, e) =>
+            {
+                _hoverFamily = e.Item as FamilyOption;
+                _hoverRow = e.Item == null ? null : e.Box.DataContext as BlockRow;
+                ShowPreview(_hoverRow);
+            }));
+
+            var scroll = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var card = Theme.Card(scroll, new Thickness(1.5 * S));
+            card.Width = 236;
             card.Margin = new Thickness(S, 0, 0, 0);
             return card;
         }
@@ -903,7 +950,13 @@ namespace DMCRemapper.UI
         void ShowPreview(BlockRow row)
         {
             if (!_showPreviewPanel) return;
-            row = row ?? _grid.SelectedItem as BlockRow;
+            row = row ?? _hoverRow ?? _grid.SelectedItem as BlockRow;
+            ShowBlockPreview(row);
+            ShowFamilyPreview(_hoverFamily ?? row?.Family, hovered: _hoverFamily != null);
+        }
+
+        void ShowBlockPreview(BlockRow row)
+        {
             if (row == null)
             {
                 _previewImage.Source = null;
@@ -919,8 +972,87 @@ namespace DMCRemapper.UI
             _previewEmpty.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
             _previewName.Text = row.BlockName;
             var size = row.Symbol?.SizeText() ?? "";
-            _previewInfo.Text = $"{row.Count} instance(s)  ·  {row.Category}" + (size.Length > 0 ? $"\nSize: {size}" : "") +
-                                (row.IsSkipped ? "\nNot mapped (Skip)" : "\n" + row.FamilyLabel);
+            _previewInfo.Text = $"{row.Count} instance(s)  ·  {row.Category}" + (size.Length > 0 ? $"\nSize: {size}" : "");
+        }
+
+        /// <summary>Shows the 2D look of <paramref name="option"/>'s family; <paramref name="hovered"/>:
+        /// it is the family under the mouse in an open list (not yet picked).</summary>
+        void ShowFamilyPreview(FamilyOption option, bool hovered)
+        {
+            _familyTitle.Text = hovered ? "REVIT FAMILY (UNDER THE MOUSE)" : "REVIT FAMILY";
+            _pendingFamily = null;
+            _familyTimer?.Stop();
+            if (option == null || option.IsSkip)
+            {
+                _familyImage.Source = null;
+                _familyEmpty.Text = option == null
+                    ? "Select a block, or hover over a family in the Revit Family list, to see the family's 2D symbol."
+                    : "(Skip): no family.\nOpen the Revit Family list and hover over a family to see it here.";
+                _familyEmpty.Visibility = Visibility.Visible;
+                _familyName.Text = "";
+                _familyInfo.Text = "";
+                return;
+            }
+            _familyName.Text = option.Label;
+            _familyInfo.Text = option.Category;
+            if (_familyImages.TryGetValue(option.Family, out var known)) { ShowFamilyImage(known.Image, known.Preview, option); return; }
+            if (_s.GetFamilyPreview == null) { ShowFamilyImage(null, new FamilyPreview { Note = "No preview available." }, option); return; }
+            if (_s.FamilyPreviewReady?.Invoke(option.Family) != false) { LoadFamilyPreview(option); return; }
+
+            // Not read yet: opening the family takes a moment, so wait until the mouse rests on it.
+            _familyImage.Source = null;
+            _familyEmpty.Text = "Reading the family...";
+            _familyEmpty.Visibility = Visibility.Visible;
+            _pendingFamily = option.Family;
+            if (_familyTimer == null)
+            {
+                _familyTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(350) };
+                _familyTimer.Tick += (o, e) =>
+                {
+                    _familyTimer.Stop();
+                    var current = _hoverFamily ?? (_hoverRow ?? _grid.SelectedItem as BlockRow)?.Family;
+                    if (_pendingFamily != null && current != null && string.Equals(current.Family, _pendingFamily, StringComparison.OrdinalIgnoreCase))
+                        LoadFamilyPreview(current);
+                    _pendingFamily = null;
+                };
+            }
+            _familyTimer.Start();
+        }
+
+        void LoadFamilyPreview(FamilyOption option)
+        {
+            FamilyPreview preview;
+            var cursor = Mouse.OverrideCursor;
+            try
+            {
+                Mouse.OverrideCursor = Cursors.Wait;
+                preview = _s.GetFamilyPreview(option.Family) ?? new FamilyPreview { Note = "No preview available." };
+            }
+            catch (Exception ex)
+            {
+                preview = new FamilyPreview { Note = "The family could not be read: " + ex.Message };
+            }
+            finally
+            {
+                Mouse.OverrideCursor = cursor;
+            }
+            var image = preview.IsEmpty ? null : SymbolRenderer.Render(preview.Symbol, Theme.ColorOf("Sh.Accent"));
+            if (preview.Note.Length == 0 || !preview.Note.StartsWith("The family could not", StringComparison.Ordinal))
+                _familyImages[option.Family] = (image, preview);   // failures are tried again next time
+            ShowFamilyImage(image, preview, option);
+        }
+
+        void ShowFamilyImage(ImageSource image, FamilyPreview preview, FamilyOption option)
+        {
+            _familyImage.Source = image;
+            _familyEmpty.Visibility = image == null ? Visibility.Visible : Visibility.Collapsed;
+            _familyEmpty.Text = preview.Note.Length > 0 ? preview.Note : "Nothing is drawn in the family's plan or Front/Back views.";
+            var size = preview.IsEmpty ? "" : preview.Symbol.SizeText();
+            var from = string.IsNullOrEmpty(preview.View) ? "" : preview.IsOutline3D
+                ? $"\nOutline of the 3D geometry ({preview.View.Replace(SymbolSignature.Outline3DSuffix, "")} view): the family has no 2D symbol"
+                : $"\nFrom the '{preview.View}' view";
+            _familyName.Text = option.Label;
+            _familyInfo.Text = option.Category + (size.Length > 0 ? $"\nSize: {size}" : "") + from;
         }
 
         // ---- Right-click menu --------------------------------------------------------------
@@ -1360,6 +1492,8 @@ namespace DMCRemapper.UI
             if (e.PropertyName == nameof(BlockRow.Family) || e.PropertyName == nameof(BlockRow.Elevation) ||
                 e.PropertyName == nameof(BlockRow.Rotation) || e.PropertyName == nameof(BlockRow.IsSkipped))
                 UpdateStatus();
+            if (e.PropertyName == nameof(BlockRow.Family) && ReferenceEquals(sender, _grid.SelectedItem) && _hoverFamily == null)
+                ShowPreview(null);
             if (_propagating || _editGroup == null || !(sender is BlockRow src) || !_editGroup.Contains(src)) return;
             if (!GroupProps.Contains(e.PropertyName)) return;
             _propagating = true;

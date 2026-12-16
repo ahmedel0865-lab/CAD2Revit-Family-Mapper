@@ -354,6 +354,8 @@ namespace DMCRemapper.Commands
                 session.SymbolReport = st.Lines;
                 return list;
             };
+            session.GetFamilyPreview = family => FamilyPreviews.Get(doc, family);
+            session.FamilyPreviewReady = family => FamilyPreviews.IsReady(doc, family);
             foreach (var kv in DwgReader.CountByName(blocks).OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))
                 session.Rows.Add(new BlockRow(kv.Key, kv.Value, session.Options, level.Name)
                 {
