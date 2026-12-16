@@ -84,11 +84,12 @@ namespace DMCRemapper.Revit
             }
             progress?.Invoke(done, groups.Count, "");
             cache.Save();
+            FamilyPreviews.Save();
             return result;
         }
 
         /// <summary>Changes whenever the family is edited or reloaded.</summary>
-        static string Stamp(Family family)
+        internal static string Stamp(Family family)
         {
             try { return family.VersionGuid.ToString("N"); }
             catch (Exception) { return Compat.IdValue(family.Id).ToString(); }
@@ -106,7 +107,9 @@ namespace DMCRemapper.Revit
                 fam = doc.EditFamily(family);
                 if (fam == null) return null;
                 ok = true;
-                return Symbol(fam);
+                var lines = Lines(fam, out string view);
+                FamilyPreviews.Remember(family, lines, view);   // the preview panel needs no second opening
+                return lines == null ? new SymbolSignature() : SymbolSignature.From(lines, view);
             }
             catch (Exception ex)
             {
@@ -128,6 +131,15 @@ namespace DMCRemapper.Revit
         /// </summary>
         public static SymbolSignature Symbol(Document fam)
         {
+            var symbol = Lines(fam, out string view);
+            return symbol == null ? new SymbolSignature() : SymbolSignature.From(symbol, view);
+        }
+
+        /// <summary>The line work behind <see cref="Symbol"/> (in the view's plane, feet) and the
+        /// view it was read from; null when nothing is drawn anywhere.</summary>
+        public static BlockSymbol Lines(Document fam, out string viewName)
+        {
+            viewName = "";
             var views = new FilteredElementCollector(fam).OfClass(typeof(View)).Cast<View>().Where(v => !v.IsTemplate).ToList();
             bool Has(View v, string word) => (v.Name ?? "").IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
             var plans = views.Where(v => v is ViewPlan)
@@ -170,7 +182,7 @@ namespace DMCRemapper.Revit
                     }
                     catch (Exception) { /* unreadable element: the rest still counts */ }
                 }
-                if (!symbol.IsEmpty) return SymbolSignature.From(symbol, view.Name);
+                if (!symbol.IsEmpty) { viewName = view.Name; return symbol; }
             }
 
             // 2. No 2D symbol: the 3D geometry as the view shows it.
@@ -192,9 +204,9 @@ namespace DMCRemapper.Revit
                     }
                     catch (Exception) { }
                 }
-                if (!symbol.IsEmpty) return SymbolSignature.From(symbol, view.Name + SymbolSignature.Outline3DSuffix);
+                if (!symbol.IsEmpty) { viewName = view.Name + SymbolSignature.Outline3DSuffix; return symbol; }
             }
-            return new SymbolSignature();
+            return null;
         }
     }
 }

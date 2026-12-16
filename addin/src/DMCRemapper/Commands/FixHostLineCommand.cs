@@ -67,7 +67,7 @@ namespace DMCRemapper.Commands
                     if (inst == null || dwg == null || lr.GlobalPoint == null) continue;
                     if (inst.Symbol?.Family?.FamilyPlacementType != FamilyPlacementType.WorkPlaneBased)
                     {
-                        TaskDialog.Show("DMC Remapper - Fix Host Line", "Only face-based (work plane based) families can go on a vertical plane.");
+                        TaskDialog.Show("DMC Remapper - Fix Host Line", "This element cannot be moved onto a line: only work plane based (face-based) families can sit on a vertical plane. Pick another element, or press Esc to finish.");
                         continue;
                     }
                     long key = Compat.IdValue(dwg.Id);
@@ -76,7 +76,7 @@ namespace DMCRemapper.Commands
                     var seg = lines.Nearest(lr.GlobalPoint.X, lr.GlobalPoint.Y, PickToleranceMm / MmPerFoot);
                     if (seg == null)
                     {
-                        TaskDialog.Show("DMC Remapper - Fix Host Line", "No straight DWG line at that point. Click on a wall line (arcs are not used).");
+                        TaskDialog.Show("DMC Remapper - Fix Host Line", "There is no straight DWG line where you clicked. Click directly on a wall line (curved lines are not used).");
                         continue;
                     }
                     if (!blockCache.TryGetValue(key, out var blocks))
@@ -134,12 +134,19 @@ namespace DMCRemapper.Commands
             catch (Exception ex)
             {
                 message = ex.Message;
-                TaskDialog.Show("DMC Remapper - error", ex.ToString());
+                new TaskDialog("DMC Remapper - Fix Host Line")
+                {
+                    MainIcon = TaskDialogIcon.TaskDialogIconWarning,
+                    MainInstruction = "Fix Host Line stopped because of an unexpected problem",
+                    MainContent = "Elements already moved keep their new place; the one in progress was not changed.\n\nWhat Revit reported: " + ex.Message,
+                    ExpandedContent = ex.ToString(),
+                    CommonButtons = TaskDialogCommonButtons.Close,
+                }.Show();
                 return Result.Failed;
             }
             if (fixedCount > 0 || problems.Count > 0)
                 TaskDialog.Show("DMC Remapper - Fix Host Line",
-                    $"Moved {fixedCount} element(s) onto the picked line." +
+                    $"Moved {fixedCount} {(fixedCount == 1 ? "element" : "elements")} onto the picked line." +
                     (problems.Count > 0 ? "\n\nNot moved:\n" + string.Join("\n", problems.Distinct().Take(15)) : ""));
             return Result.Succeeded;
         }

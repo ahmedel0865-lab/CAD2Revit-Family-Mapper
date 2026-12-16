@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.40.0] - 2026-11-23
+### Changed: presentation-ready look (no change to placement or matching)
+- **Brand and ribbon:** a new DMC Remapper logo, and redrawn 16/32 px ribbon icons in the same calm slate-blue palette as the windows (Place Families, Fix Host Line, Settings, Help, and the new About). Ribbon buttons have a short tooltip plus a longer description.
+- **Window header:** logo, name, a *Version 0.40.0* badge, the tagline, the open drawing and level, and an **About** button.
+- **Three numbered steps:** *1 Choose the drawing* (DWG, Level, Host default), *2 Map blocks to families* (search, chips, Auto-match, the grid) and *3 Check and place* (Advanced options, Preview, Place families), with even spacing.
+- **Buttons say what they do and have icons:** *Pick DWG in view*, *Auto-match families*, *Open mapping...*, *Save mapping...*, *Preview*, **Place families** (was *Run*), *Close* (was *Cancel*), *Stop* while placing. Every button and field has a tooltip.
+- **Empty states:** when the search or a chip hides every row, the grid explains why and offers *Show all blocks*; when the project has no families loaded, the window says how to load them.
+- **Plain messages:** "no DWG", "no levels", "no blocks", file and unexpected errors now say what happened and what to do, with the technical text under *Show details*.
+- **Summary window:** big counts for *placed*, *not placed* and *to check (Needs Review)*, and a *Why some were not placed* list grouped by reason (`SimpleReport.NotPlacedReasons`).
+- **About page** (ribbon *Tools > About*, or *About* in the window header): name, version, developer, supported Revit versions and licence, with a link to the guide.
+- **README:** short 5-step quick start and a Screenshots section. The images are clearly labelled mockups made from the add-in's layout and colours, not Revit captures.
+- Calm colours and the light/dark theme are unchanged.
+
+
 ## [0.39.0] - 2026-11-23
 ### Changed: calm, eye-friendly colours
 - **Light theme:** warm off-white background (`#F6F5F2`) with soft warm-grey cards and borders, dark slate text (`#2F343A`) instead of near-black on pure white.

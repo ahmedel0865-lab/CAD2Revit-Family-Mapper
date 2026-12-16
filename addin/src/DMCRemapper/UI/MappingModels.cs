@@ -395,6 +395,10 @@ namespace DMCRemapper.UI
         /// <summary>Reads the symbols of the loaded families (opens families not in the cache; set by
         /// the command). Argument: progress(done, total, family) returning false to stop.</summary>
         public Func<Func<int, int, string, bool>, List<FamilySymbolEntry>> LoadFamilySymbols;
+        /// <summary>The 2D look of a family for the preview panel (may open the family once).</summary>
+        public Func<string, FamilyPreview> GetFamilyPreview;
+        /// <summary>True when <see cref="GetFamilyPreview"/> answers without opening the family.</summary>
+        public Func<string, bool> FamilyPreviewReady;
         /// <summary>What the last family symbol read did ("Family symbols: 40 read, 12 opened ...").</summary>
         public string SymbolInfo = "";
         /// <summary>One line per family from the last symbol read (Auto-match report).</summary>

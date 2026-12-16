@@ -64,12 +64,12 @@ namespace DMCRemapper.UI
             for (int i = 0; i < 8; i++)
                 root.RowDefinitions.Add(new RowDefinition { Height = i == 4 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
             Add(root, BuildHeader(), 0);
-            Add(root, BuildSetupRow(), 1);
-            Add(root, BuildToolbar(), 2);
+            Add(root, Step(1, "Choose the drawing", "The DWG whose blocks you convert, and the level they go on", BuildSetupRow()), 1);
+            Add(root, Step(2, "Map blocks to families", "Pick a Revit family type for each CAD block, or let Auto-match do it", BuildToolbar()), 2);
             Add(root, BuildSelectionBar(), 3);
             Add(root, BuildBody(), 4);
             Add(root, BuildSummaryRow(), 5);
-            Add(root, BuildAdvanced(), 6);
+            Add(root, Step(3, "Check and place", "Preview first (nothing is changed), then Place families", BuildAdvanced()), 6);
             Add(root, BuildFooter(), 7);
             SetFamilyCategory(_category);   // the selection bar exists now
             Content = root;
@@ -86,9 +86,21 @@ namespace DMCRemapper.UI
             {
                 _grid.Focus();
                 UpdateStatus();
+                UpdateEmptyState();
                 if (!string.IsNullOrEmpty(_s.Message)) ShowMessage(_s.Message, _s.MessageIsWarning ? "Sh.Warn" : "Sh.Good");
+                else if (!_s.Options.Any(o => !o.IsSkip))
+                    ShowMessage("No families are loaded in this project yet. Load your families (Insert > Load Family), then open DMC Remapper again.", "Sh.Warn");
             };
             UpdateStatus();
+        }
+
+        /// <summary>Numbered step title above its content.</summary>
+        static UIElement Step(int number, string title, string hint, UIElement content)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(Theme.StepHeader(number, title, hint));
+            stack.Children.Add(content);
+            return stack;
         }
 
         static void Add(Grid g, UIElement child, int row)
@@ -103,25 +115,45 @@ namespace DMCRemapper.UI
 
         UIElement BuildHeader()
         {
+            var bar = new DockPanel { LastChildFill = true };
+            var logo = new Image { Source = App.LoadIcon("Logo64.png"), Width = 40, Height = 40, Margin = new Thickness(0, 0, 1.5 * S, 0), VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            DockPanel.SetDock(logo, Dock.Left);
+            bar.Children.Add(logo);
+
+            var about = Theme.Button(this, "About", (o, e) => new AboutWindow(this).ShowDialog(), "Version, developer and the user guide", icon: Theme.Icons.Info);
+            about.Margin = new Thickness(0);
+            about.MinWidth = 0;
+            about.VerticalAlignment = VerticalAlignment.Center;
+            DockPanel.SetDock(about, Dock.Right);
+            bar.Children.Add(about);
+
             var title = new StackPanel { Orientation = Orientation.Horizontal };
-            title.Children.Add(Theme.Text("DMC Remapper", Theme.TitleSize, bold: true));
+            title.Children.Add(Theme.Text("DMC Remapper", Theme.TitleSize + 2, bold: true));
             if (!string.IsNullOrEmpty(_s.Version))
-                title.Children.Add(Badge("v" + _s.Version, margin: new Thickness(S, 2, 0, 0)));
+                title.Children.Add(Badge("Version " + _s.Version, accent: true, margin: new Thickness(1.5 * S, 3, 0, 0)));
             var tagline = Theme.Text(App.Tagline, Theme.LabelSize, muted: true);
-            tagline.Margin = new Thickness(S, 3, 0, 0);
+            tagline.Margin = new Thickness(1.5 * S, 4, 0, 0);
             title.Children.Add(tagline);
-            var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 1.5 * S) };
+            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             stack.Children.Add(title);
             _headerStatus.Margin = new Thickness(0, S / 2, 0, 0);
             stack.Children.Add(_headerStatus);
+            bar.Children.Add(stack);
             UpdateHeader();
-            return stack;
+
+            var rule = new Border { Height = 1, Margin = new Thickness(0, 1.5 * S, 0, 2 * S) };
+            rule.SetResourceReference(Border.BackgroundProperty, "Sh.Border");
+            var outer = new StackPanel();
+            outer.Children.Add(bar);
+            outer.Children.Add(rule);
+            return outer;
         }
 
         void UpdateHeader()
         {
             int instances = _s.Rows.Sum(r => r.Count);
-            _headerStatus.Text = $"DWG: {_s.DwgName}  |  Level: {_s.LevelName}  |  {_s.Rows.Count} block types, {instances:N0} instances";
+            _headerStatus.Text = $"{_s.DwgName}   ·   Level {_s.LevelName}   ·   {_s.Rows.Count} block types, {instances:N0} blocks in the drawing";
         }
 
         /// <summary>Small rounded label ("v0.35.0", a block count).</summary>
@@ -146,8 +178,8 @@ namespace DMCRemapper.UI
         {
             var bar = new WrapPanel();
             bar.Children.Add(Field("DWG", _dwg, "The DWG link or import whose blocks are listed. Changing it reads the blocks of the other DWG (families picked for blocks with the same name are kept)."));
-            var pick = Theme.Button(this, "Pick in view", (o, e) => { Action = MappingAction.PickDwg; Close(); },
-                "Click the DWG in the Revit view instead of choosing it from the list (Esc in Revit comes back here)");
+            var pick = Theme.Button(this, "Pick DWG in view", (o, e) => { Action = MappingAction.PickDwg; Close(); },
+                "Click the DWG in the Revit view instead of choosing it from the list (Esc in Revit comes back here)", icon: Theme.Icons.Pick);
             pick.VerticalAlignment = VerticalAlignment.Bottom;
             pick.Margin = new Thickness(0, 0, 3 * S, 0);
             bar.Children.Add(pick);
@@ -186,7 +218,7 @@ namespace DMCRemapper.UI
             };
             _setupReady = true;
             var card = Theme.Card(bar, new Thickness(1.5 * S, S, 1.5 * S, S));
-            card.Margin = new Thickness(0, 0, 0, 1.5 * S);
+            card.Margin = new Thickness(0, 0, 0, 2 * S);
             return card;
         }
 
@@ -235,7 +267,7 @@ namespace DMCRemapper.UI
             var chipStyle = Theme.Named(this, "Sh.Chip");
             foreach (var (chip, which, tip) in new[]
             {
-                (_chipAll, RowFilter.All, "Show every block"),
+                (_chipAll, RowFilter.All, "Show every block in the drawing"),
                 (_chipMapped, RowFilter.Mapped, "Show only blocks that have a family"),
                 (_chipUnmapped, RowFilter.Unmapped, "Show only blocks still on (Skip)"),
             })
@@ -252,9 +284,10 @@ namespace DMCRemapper.UI
             bar.Children.Add(left);
 
             var right = new StackPanel { Orientation = Orientation.Horizontal };
-            right.Children.Add(Theme.Button(this, "Auto-match", (o, e) => AutoMatch(),
-                "Pick families for rows still on (Skip): your earlier manual choices first, then the family whose symbol looks the same, then the name. Rows already mapped are not changed."));
-            var columns = Theme.Button(this, "Columns ▾", null, "Show or hide the optional columns");
+            right.Children.Add(Theme.Button(this, "Auto-match families", (o, e) => AutoMatch(),
+                "Pick families for rows still on (Skip): your earlier manual choices first, then the family whose symbol looks the same, then the name. Rows already mapped are not changed.",
+                icon: Theme.Icons.Magic));
+            var columns = Theme.Button(this, "Columns ▾", null, "Show or hide the optional columns (rotation, level, score, symbol preview...)", icon: Theme.Icons.Columns);
             columns.Margin = new Thickness(0);
             columns.Click += (o, e) => { var m = BuildColumnsMenu(); m.PlacementTarget = columns; m.Placement = PlacementMode.Bottom; m.IsOpen = true; };
             right.Children.Add(columns);
@@ -353,7 +386,8 @@ namespace DMCRemapper.UI
             {
                 if (e.NewItems != null) foreach (FamilyOption f in e.NewItems) if (!keepFamilies.Contains(f)) keepFamilies.Add(f);
             };
-            _selFamily = new FilterComboBox { Width = 340, ItemsSource = new ListCollectionView(keepFamilies), SelectedItem = KeepFamily };
+            _selFamily = new FilterComboBox { Width = 340, ItemsSource = new ListCollectionView(keepFamilies), SelectedItem = KeepFamily, ToolTip = "Family type for every selected row; (keep) leaves each row's family as it is. Type to search." };
+            _selHost.ToolTip = "Host Type for every selected row; (keep) leaves each row's host as it is";
             _selHost.Items.Add(Keep);
             foreach (var h in BlockRow.HostChoices) _selHost.Items.Add(h);
             _selHost.SelectedIndex = 0;
@@ -366,8 +400,8 @@ namespace DMCRemapper.UI
             bar.Children.Add(Inline("Family", _selFamily));
             bar.Children.Add(Inline("Host", _selHost));
             bar.Children.Add(Inline("Elevation (mm)", _selElevation));
-            bar.Children.Add(Theme.Button(this, "Apply to selected", (o, e) => ApplySelectionBar(), "Set the chosen values on every selected row; (keep) fields are not changed", primary: true));
-            bar.Children.Add(Theme.Button(this, "Skip selected", (o, e) => SkipSelected(), "Set every selected row to (Skip)"));
+            bar.Children.Add(Theme.Button(this, "Apply to selected", (o, e) => ApplySelectionBar(), "Set the chosen values on every selected row; (keep) fields are not changed", primary: true, icon: Theme.Icons.Apply));
+            bar.Children.Add(Theme.Button(this, "Skip selected", (o, e) => SkipSelected(), "Set every selected row to (Skip): they are not placed", icon: Theme.Icons.Skip));
             _selectionBar.Child = bar;
             _selectionBar.CornerRadius = new CornerRadius(6);
             _selectionBar.Padding = new Thickness(1.5 * S, S, 1.5 * S, S);
@@ -442,6 +476,13 @@ namespace DMCRemapper.UI
         UIElement BuildBody()
         {
             foreach (var k in (_settings.ShownColumns ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) _shown.Add(k.Trim());
+            if (!_settings.PreviewPanelIntroduced)
+            {
+                // 0.41 adds the family preview: show the panel once for everyone (it can be hidden again).
+                _shown.Add("preview");
+                _settings.PreviewPanelIntroduced = true;
+                SaveShown();
+            }
             _showPreviewPanel = _shown.Contains("preview");
             SetUpRowView();
             BuildGrid();
@@ -450,11 +491,81 @@ namespace DMCRemapper.UI
             _previewPanel.Visibility = _showPreviewPanel ? Visibility.Visible : Visibility.Collapsed;
             DockPanel.SetDock(_previewPanel, Dock.Right);
             body.Children.Add(_previewPanel);
-            var frame = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = _grid, ClipToBounds = true };
+            var gridHost = new Grid();
+            gridHost.Children.Add(_grid);
+            gridHost.Children.Add(BuildEmptyState());
+            var frame = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = gridHost, ClipToBounds = true };
             frame.SetResourceReference(Border.BorderBrushProperty, "Sh.Border");
             frame.SetResourceReference(Border.BackgroundProperty, "Sh.Bg");
             body.Children.Add(frame);
+            ((System.Collections.Specialized.INotifyCollectionChanged)_grid.Items).CollectionChanged +=
+                (o, e) => Dispatcher.BeginInvoke(new Action(UpdateEmptyState), DispatcherPriority.Background);
             return body;
+        }
+
+        // ---- Empty state: shown over the grid when no row is listed -----------------------
+
+        readonly StackPanel _empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed, Margin = new Thickness(4 * S, 7 * S, 4 * S, 4 * S) };
+        readonly TextBlock _emptyTitle = Theme.Text("", 15, bold: true);
+        readonly TextBlock _emptyHint = Theme.Text("", Theme.LabelSize, muted: true);
+        Button _emptyAction;
+
+        UIElement BuildEmptyState()
+        {
+            var icon = Theme.Glyph(Theme.Icons.Filter, 28);
+            icon.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
+            icon.Margin = new Thickness(0, 0, 0, 1.5 * S);
+            _empty.Children.Add(icon);
+            _emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
+            _emptyTitle.TextAlignment = TextAlignment.Center;
+            _emptyTitle.TextWrapping = TextWrapping.Wrap;
+            _empty.Children.Add(_emptyTitle);
+            _emptyHint.HorizontalAlignment = HorizontalAlignment.Center;
+            _emptyHint.TextAlignment = TextAlignment.Center;
+            _emptyHint.TextWrapping = TextWrapping.Wrap;
+            _emptyHint.MaxWidth = 460;
+            _emptyHint.Margin = new Thickness(0, S, 0, 2 * S);
+            _empty.Children.Add(_emptyHint);
+            _emptyAction = Theme.Button(this, "Show all blocks", (o, e) =>
+            {
+                _search.Text = "";
+                _chipAll.IsChecked = true;
+            }, "Clear the search and show every block", icon: Theme.Icons.Search);
+            _emptyAction.Margin = new Thickness(0);
+            _emptyAction.HorizontalAlignment = HorizontalAlignment.Center;
+            _empty.Children.Add(_emptyAction);
+            return _empty;
+        }
+
+        void UpdateEmptyState()
+        {
+            bool none = _grid.Items.Count == 0;
+            _empty.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+            if (!none) return;
+            var text = (_search.Text ?? "").Trim();
+            if (_s.Rows.Count == 0)
+            {
+                _emptyTitle.Text = "This drawing has no blocks";
+                _emptyHint.Text = "Choose another DWG in step 1. If the drawing was exploded before it was linked, it has no blocks to convert.";
+                _emptyAction.Visibility = Visibility.Collapsed;
+                return;
+            }
+            _emptyAction.Visibility = Visibility.Visible;
+            if (text.Length > 0)
+            {
+                _emptyTitle.Text = $"No blocks match \"{text}\"";
+                _emptyHint.Text = "Check the spelling, try part of the name, or clear the search to see every block.";
+            }
+            else if (_show == RowFilter.Mapped)
+            {
+                _emptyTitle.Text = "No block has a family yet";
+                _emptyHint.Text = "Pick a family type in the Revit Family column, or click Auto-match families to fill them in for you.";
+            }
+            else
+            {
+                _emptyTitle.Text = "Every block has a family";
+                _emptyHint.Text = "Nothing is left to map. Click Preview to check the result, then Place families.";
+            }
         }
 
         ContextMenu BuildColumnsMenu()
@@ -468,13 +579,14 @@ namespace DMCRemapper.UI
                 menu.Items.Add(item);
             }
             menu.Items.Add(new Separator());
-            var preview = new MenuItem { Header = "Symbol preview panel", IsCheckable = true, IsChecked = _showPreviewPanel };
+            var preview = new MenuItem { Header = "Preview panel (block and family)", IsCheckable = true, IsChecked = _showPreviewPanel };
             preview.Click += (o, e) =>
             {
                 _showPreviewPanel = preview.IsChecked;
                 _previewPanel.Visibility = _showPreviewPanel ? Visibility.Visible : Visibility.Collapsed;
                 if (_showPreviewPanel) _shown.Add("preview"); else _shown.Remove("preview");
                 SaveShown();
+                ShowPreview(null);
             };
             menu.Items.Add(preview);
             return menu;
@@ -762,36 +874,75 @@ namespace DMCRemapper.UI
             });
         }
 
-        // ---- Symbol preview panel (optional) ----------------------------------------------
+        // ---- Preview panel (optional): CAD block and Revit family side by side --------------
 
-        readonly Image _previewImage = new Image { Width = 200, Height = 200, Stretch = Stretch.Uniform };
+        const double PreviewBox = 150;
+        readonly Image _previewImage = new Image { Width = PreviewBox, Height = PreviewBox, Stretch = Stretch.Uniform };
         readonly TextBlock _previewName = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, S, 0, 2) };
         readonly TextBlock _previewInfo = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        readonly TextBlock _previewEmpty = new TextBlock
+        readonly TextBlock _previewEmpty = EmptyText();
+
+        readonly Image _familyImage = new Image { Width = PreviewBox, Height = PreviewBox, Stretch = Stretch.Uniform };
+        readonly TextBlock _familyName = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, S, 0, 2) };
+        readonly TextBlock _familyInfo = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        readonly TextBlock _familyEmpty = EmptyText();
+        readonly TextBlock _familyTitle = Theme.Text("REVIT FAMILY", Theme.SmallSize, muted: true, bold: true);
+
+        /// <summary>The family under the mouse in an open Revit Family list (null: none).</summary>
+        FamilyOption _hoverFamily;
+        /// <summary>The row whose family list is open (its block stays in the panel meanwhile).</summary>
+        BlockRow _hoverRow;
+        /// <summary>Family images, drawn once per family.</summary>
+        readonly Dictionary<string, (ImageSource Image, FamilyPreview Preview)> _familyImages =
+            new Dictionary<string, (ImageSource, FamilyPreview)>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Opening a family takes a moment: it waits until the mouse rests on it.</summary>
+        DispatcherTimer _familyTimer;
+        string _pendingFamily;
+
+        static TextBlock EmptyText() => new TextBlock
         {
-            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(1.5 * S),
+            TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontSize = Theme.SmallSize,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(S),
         };
+
+        Border Frame(Image image, TextBlock empty)
+        {
+            var frame = new Grid { Width = PreviewBox + 16, Height = PreviewBox + 16 };
+            frame.Children.Add(image);
+            frame.Children.Add(empty);
+            var framed = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = frame, Margin = new Thickness(0, S, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+            framed.SetResourceReference(Border.BorderBrushProperty, "Sh.Border");
+            framed.SetResourceReference(Border.BackgroundProperty, "Sh.Bg");
+            return framed;
+        }
 
         Border BuildPreviewPanel()
         {
-            _previewInfo.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
-            _previewEmpty.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
-            var frame = new Grid { Width = 216, Height = 216 };
-            frame.Children.Add(_previewImage);
-            frame.Children.Add(_previewEmpty);
-            var framed = new Border { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = frame };
-            framed.SetResourceReference(Border.BorderBrushProperty, "Sh.Border");
-            framed.SetResourceReference(Border.BackgroundProperty, "Sh.Bg");
+            foreach (var t in new[] { _previewInfo, _previewEmpty, _familyInfo, _familyEmpty })
+                t.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
             var stack = new StackPanel();
-            stack.Children.Add(Theme.Text("SYMBOL PREVIEW", Theme.SmallSize, muted: true, bold: true));
-            framed.Margin = new Thickness(0, S, 0, 0);
-            stack.Children.Add(framed);
+            stack.Children.Add(Theme.Text("CAD BLOCK", Theme.SmallSize, muted: true, bold: true));
+            stack.Children.Add(Frame(_previewImage, _previewEmpty));
             stack.Children.Add(_previewName);
             stack.Children.Add(_previewInfo);
+            _familyTitle.Margin = new Thickness(0, 2 * S, 0, 0);
+            stack.Children.Add(_familyTitle);
+            stack.Children.Add(Frame(_familyImage, _familyEmpty));
+            stack.Children.Add(_familyName);
+            stack.Children.Add(_familyInfo);
             ShowPreview(null);
-            var card = Theme.Card(stack, new Thickness(1.5 * S));
-            card.Width = 252;
+
+            // Hovering a family in any Revit Family list (grid rows and the selection bar) shows it here.
+            AddHandler(FilterComboBox.ItemHoveredEvent, new EventHandler<ItemHoveredEventArgs>((o, e) =>
+            {
+                _hoverFamily = e.Item as FamilyOption;
+                _hoverRow = e.Item == null ? null : e.Box.DataContext as BlockRow;
+                ShowPreview(_hoverRow);
+            }));
+
+            var scroll = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+            var card = Theme.Card(scroll, new Thickness(1.5 * S));
+            card.Width = 236;
             card.Margin = new Thickness(S, 0, 0, 0);
             return card;
         }
@@ -799,7 +950,13 @@ namespace DMCRemapper.UI
         void ShowPreview(BlockRow row)
         {
             if (!_showPreviewPanel) return;
-            row = row ?? _grid.SelectedItem as BlockRow;
+            row = row ?? _hoverRow ?? _grid.SelectedItem as BlockRow;
+            ShowBlockPreview(row);
+            ShowFamilyPreview(_hoverFamily ?? row?.Family, hovered: _hoverFamily != null);
+        }
+
+        void ShowBlockPreview(BlockRow row)
+        {
             if (row == null)
             {
                 _previewImage.Source = null;
@@ -815,8 +972,87 @@ namespace DMCRemapper.UI
             _previewEmpty.Visibility = img == null ? Visibility.Visible : Visibility.Collapsed;
             _previewName.Text = row.BlockName;
             var size = row.Symbol?.SizeText() ?? "";
-            _previewInfo.Text = $"{row.Count} instance(s)  ·  {row.Category}" + (size.Length > 0 ? $"\nSize: {size}" : "") +
-                                (row.IsSkipped ? "\nNot mapped (Skip)" : "\n" + row.FamilyLabel);
+            _previewInfo.Text = $"{row.Count} instance(s)  ·  {row.Category}" + (size.Length > 0 ? $"\nSize: {size}" : "");
+        }
+
+        /// <summary>Shows the 2D look of <paramref name="option"/>'s family; <paramref name="hovered"/>:
+        /// it is the family under the mouse in an open list (not yet picked).</summary>
+        void ShowFamilyPreview(FamilyOption option, bool hovered)
+        {
+            _familyTitle.Text = hovered ? "REVIT FAMILY (UNDER THE MOUSE)" : "REVIT FAMILY";
+            _pendingFamily = null;
+            _familyTimer?.Stop();
+            if (option == null || option.IsSkip)
+            {
+                _familyImage.Source = null;
+                _familyEmpty.Text = option == null
+                    ? "Select a block, or hover over a family in the Revit Family list, to see the family's 2D symbol."
+                    : "(Skip): no family.\nOpen the Revit Family list and hover over a family to see it here.";
+                _familyEmpty.Visibility = Visibility.Visible;
+                _familyName.Text = "";
+                _familyInfo.Text = "";
+                return;
+            }
+            _familyName.Text = option.Label;
+            _familyInfo.Text = option.Category;
+            if (_familyImages.TryGetValue(option.Family, out var known)) { ShowFamilyImage(known.Image, known.Preview, option); return; }
+            if (_s.GetFamilyPreview == null) { ShowFamilyImage(null, new FamilyPreview { Note = "No preview available." }, option); return; }
+            if (_s.FamilyPreviewReady?.Invoke(option.Family) != false) { LoadFamilyPreview(option); return; }
+
+            // Not read yet: opening the family takes a moment, so wait until the mouse rests on it.
+            _familyImage.Source = null;
+            _familyEmpty.Text = "Reading the family...";
+            _familyEmpty.Visibility = Visibility.Visible;
+            _pendingFamily = option.Family;
+            if (_familyTimer == null)
+            {
+                _familyTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromMilliseconds(350) };
+                _familyTimer.Tick += (o, e) =>
+                {
+                    _familyTimer.Stop();
+                    var current = _hoverFamily ?? (_hoverRow ?? _grid.SelectedItem as BlockRow)?.Family;
+                    if (_pendingFamily != null && current != null && string.Equals(current.Family, _pendingFamily, StringComparison.OrdinalIgnoreCase))
+                        LoadFamilyPreview(current);
+                    _pendingFamily = null;
+                };
+            }
+            _familyTimer.Start();
+        }
+
+        void LoadFamilyPreview(FamilyOption option)
+        {
+            FamilyPreview preview;
+            var cursor = Mouse.OverrideCursor;
+            try
+            {
+                Mouse.OverrideCursor = Cursors.Wait;
+                preview = _s.GetFamilyPreview(option.Family) ?? new FamilyPreview { Note = "No preview available." };
+            }
+            catch (Exception ex)
+            {
+                preview = new FamilyPreview { Note = "The family could not be read: " + ex.Message };
+            }
+            finally
+            {
+                Mouse.OverrideCursor = cursor;
+            }
+            var image = preview.IsEmpty ? null : SymbolRenderer.Render(preview.Symbol, Theme.ColorOf("Sh.Accent"));
+            if (preview.Note.Length == 0 || !preview.Note.StartsWith("The family could not", StringComparison.Ordinal))
+                _familyImages[option.Family] = (image, preview);   // failures are tried again next time
+            ShowFamilyImage(image, preview, option);
+        }
+
+        void ShowFamilyImage(ImageSource image, FamilyPreview preview, FamilyOption option)
+        {
+            _familyImage.Source = image;
+            _familyEmpty.Visibility = image == null ? Visibility.Visible : Visibility.Collapsed;
+            _familyEmpty.Text = preview.Note.Length > 0 ? preview.Note : "Nothing is drawn in the family's plan or Front/Back views.";
+            var size = preview.IsEmpty ? "" : preview.Symbol.SizeText();
+            var from = string.IsNullOrEmpty(preview.View) ? "" : preview.IsOutline3D
+                ? $"\nOutline of the 3D geometry ({preview.View.Replace(SymbolSignature.Outline3DSuffix, "")} view): the family has no 2D symbol"
+                : $"\nFrom the '{preview.View}' view";
+            _familyName.Text = option.Label;
+            _familyInfo.Text = option.Category + (size.Length > 0 ? $"\nSize: {size}" : "") + from;
         }
 
         // ---- Right-click menu --------------------------------------------------------------
@@ -906,8 +1142,8 @@ namespace DMCRemapper.UI
         {
             _summaryPanel.Children.Add(_summary);
             _summaryPanel.Children.Add(_message);
-            _progressCancel = Theme.Button(this, "Cancel", (o, e) => { _cancelRequested = true; _progressCancel.IsEnabled = false; _progressText.Text = "Stopping..."; },
-                "Stop: everything done so far is rolled back");
+            _progressCancel = Theme.Button(this, "Stop", (o, e) => { _cancelRequested = true; _progressCancel.IsEnabled = false; _progressText.Text = "Stopping, please wait..."; },
+                "Stop now: everything done so far is undone, the model stays as it was  (Esc)", icon: Theme.Icons.Stop);
             _progressCancel.Margin = new Thickness(2 * S, 0, 0, 0);
             DockPanel.SetDock(_progressText, Dock.Left);
             DockPanel.SetDock(_progressCancel, Dock.Right);
@@ -926,12 +1162,12 @@ namespace DMCRemapper.UI
             int elements = _s.Rows.Where(r => !r.Family.IsSkip).Sum(r => r.Count);
             int bad = _s.Rows.Count(r => r.HasError);
             _summary.Inlines.Clear();
-            _summary.Inlines.Add(new Run($"{mapped} mapped") { FontWeight = FontWeights.SemiBold });
-            _summary.Inlines.Add(new Run($", {skipped} skipped, "));
-            _summary.Inlines.Add(new Run($"{elements:N0} elements will be placed") { FontWeight = FontWeights.SemiBold });
+            _summary.Inlines.Add(new Run($"{mapped} of {_s.Rows.Count} blocks mapped") { FontWeight = FontWeights.SemiBold });
+            _summary.Inlines.Add(new Run("   ·   "));
+            _summary.Inlines.Add(new Run($"{elements:N0} {(elements == 1 ? "element" : "elements")} will be placed") { FontWeight = FontWeights.SemiBold });
             if (bad > 0)
             {
-                var r = new Run($"   ·   {bad} row(s) with an invalid number (red cells)");
+                var r = new Run($"   ·   {bad} {(bad == 1 ? "row needs" : "rows need")} a valid number (cells marked in red)");
                 r.SetResourceReference(TextElement.ForegroundProperty, "Sh.Danger");
                 _summary.Inlines.Add(r);
             }
@@ -940,8 +1176,8 @@ namespace DMCRemapper.UI
             _chipUnmapped.Content = $"Unmapped  {skipped}";
 
             var advancedProblem = ReadAdvanced();
-            string block = bad > 0 ? "Fix the red cells first."
-                         : mapped == 0 ? "Pick a family for at least one block."
+            string block = bad > 0 ? "Fix the cells marked in red first."
+                         : mapped == 0 ? "Pick a family for at least one block to continue."
                          : advancedProblem;
             if (_preview != null)
             {
@@ -1009,7 +1245,7 @@ namespace DMCRemapper.UI
 
             _advanced = new Expander
             {
-                Header = Theme.Text("Advanced", Theme.LabelSize, bold: true),
+                Header = Theme.Text("Advanced options (search ranges, fallbacks)", Theme.LabelSize, bold: true),
                 Content = wrap,
                 IsExpanded = _settings.AdvancedOpen,
                 Margin = new Thickness(0, 0, 0, 1.5 * S),
@@ -1105,16 +1341,16 @@ namespace DMCRemapper.UI
         {
             var bar = new DockPanel { LastChildFill = false };
             var left = new StackPanel { Orientation = Orientation.Horizontal };
-            left.Children.Add(Theme.Button(this, "Load mapping...", (o, e) => LoadMapping(), "Load a saved mapping (XLSX or CSV) into the grid, families included"));
-            left.Children.Add(Theme.Button(this, "Save mapping...", (o, e) => SaveMapping(), "Save the grid as a mapping file (XLSX or CSV)"));
+            left.Children.Add(Theme.Button(this, "Open mapping...", (o, e) => LoadMapping(), "Fill the grid from a saved mapping file (XLSX or CSV), families included", icon: Theme.Icons.Open));
+            left.Children.Add(Theme.Button(this, "Save mapping...", (o, e) => SaveMapping(), "Save the grid as a mapping file (XLSX or CSV) to reuse on other drawings", icon: Theme.Icons.Save));
             DockPanel.SetDock(left, Dock.Left);
             bar.Children.Add(left);
             var right = new StackPanel { Orientation = Orientation.Horizontal };
             _footerHint.SetResourceReference(TextBlock.ForegroundProperty, "Sh.Muted");
             right.Children.Add(_footerHint);
-            _preview = Theme.Button(this, "Preview", (o, e) => Place(true), "Place and undo: see exactly what Run would do, nothing is changed  (Enter)");
-            _run = Theme.Button(this, "Run", (o, e) => Place(false), "Place the families. One Ctrl+Z in Revit undoes the whole run  (Ctrl+Enter)", primary: true);
-            _cancel = Theme.Button(this, "Cancel", (o, e) => { Action = MappingAction.Cancel; Close(); }, "Close without placing  (Esc)");
+            _preview = Theme.Button(this, "Preview", (o, e) => Place(true), "See exactly what would be placed and where hosts were found. Nothing is changed in the model  (Enter)", icon: Theme.Icons.Preview);
+            _run = Theme.Button(this, "Place families", (o, e) => Place(false), "Place the families in the model. One Ctrl+Z in Revit undoes the whole run  (Ctrl+Enter)", primary: true, icon: Theme.Icons.Place);
+            _cancel = Theme.Button(this, "Close", (o, e) => { Action = MappingAction.Cancel; Close(); }, "Close without placing anything  (Esc)", icon: Theme.Icons.Close);
             _cancel.Margin = new Thickness(0);
             right.Children.Add(_preview);
             right.Children.Add(_run);
@@ -1184,14 +1420,16 @@ namespace DMCRemapper.UI
             if (!_run.IsEnabled || _s.Place == null) return;
             ShowMessage("");
             bool close = false;
-            SetBusy(true, preview ? "Preview: placing and undoing..." : "Placing families...");
+            SetBusy(true, preview ? "Preview: checking every block (nothing is changed)..." : "Placing families...");
             try
             {
                 close = _s.Place(preview, (done, total) => Report(done, total, $"{(preview ? "Preview" : "Placing")}: block {Math.Min(done + 1, total):N0} of {total:N0}"));
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, (preview ? "The preview" : "Placing") + " stopped because of an unexpected problem. " +
+                    "Revit undoes unfinished changes, so the model is as it was.\n\nWhat Revit reported:\n" + ex.Message,
+                    "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -1254,6 +1492,8 @@ namespace DMCRemapper.UI
             if (e.PropertyName == nameof(BlockRow.Family) || e.PropertyName == nameof(BlockRow.Elevation) ||
                 e.PropertyName == nameof(BlockRow.Rotation) || e.PropertyName == nameof(BlockRow.IsSkipped))
                 UpdateStatus();
+            if (e.PropertyName == nameof(BlockRow.Family) && ReferenceEquals(sender, _grid.SelectedItem) && _hoverFamily == null)
+                ShowPreview(null);
             if (_propagating || _editGroup == null || !(sender is BlockRow src) || !_editGroup.Contains(src)) return;
             if (!GroupProps.Contains(e.PropertyName)) return;
             _propagating = true;
@@ -1403,7 +1643,17 @@ namespace DMCRemapper.UI
             };
             TrySetInitialDir(dlg);
             if (dlg.ShowDialog(this) != true) return;
-            var mapping = Mapping.Load(dlg.FileName);
+            MappingResult mapping;
+            try
+            {
+                mapping = Mapping.Load(dlg.FileName);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "This mapping file could not be opened.\n\nMake sure it is an XLSX or CSV mapping (for example one saved with " +
+                    "Save mapping...) and that it is not open in Excel.\n\nDetails: " + ex.Message, "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
             var (applied, messages) = _s.Apply(mapping);
             ShowAdvanced();
             RememberFolder(dlg.FileName);
@@ -1435,7 +1685,8 @@ namespace DMCRemapper.UI
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Could not save the mapping:\n" + ex.Message, "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, "The mapping could not be saved. If the file is open in Excel, close it and try again.\n\nDetails: " + ex.Message,
+                    "DMC Remapper", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -1453,7 +1704,7 @@ namespace DMCRemapper.UI
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "Could not read the family symbols - matching by name only.\n\n" + ex.Message, "DMC Remapper",
+                    MessageBox.Show(this, "The family symbols could not be read, so families are matched by name only.\n\nDetails: " + ex.Message, "DMC Remapper",
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
                 finally

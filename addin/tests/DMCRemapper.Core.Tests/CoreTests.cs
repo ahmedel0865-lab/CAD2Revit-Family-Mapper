@@ -245,6 +245,27 @@ namespace DMCRemapper.Core.Tests
         }
 
         [Fact]
+        public void NotPlacedReasonsAreCountedMostCommonFirst()
+        {
+            var r = SimpleReport.From(new[]
+            {
+                R("L1", "Panel", Status.Placed),
+                R("TEXT", null, Status.Unmapped, "not mapped (Skip)", count: 7),
+                R("S1", "Smoke", Status.Failed, "no ceiling found"),
+                R("S2", "Smoke", Status.Failed, "no ceiling found"),
+                R("DUP", "Panel", Status.Duplicate, "exists"),
+            }, preview: false);
+            Assert.Equal(10, r.NotPlaced);
+            Assert.Equal(new[]
+            {
+                new KeyValuePair<string, int>("No family chosen for this block", 7),
+                new KeyValuePair<string, int>("No ceiling found", 2),
+                new KeyValuePair<string, int>("Already in the model at this spot", 1),
+            }, r.NotPlacedReasons);
+            Assert.Empty(SimpleReport.From(new[] { R("L1", "Panel", Status.Placed) }, preview: true).NotPlacedReasons);
+        }
+
+        [Fact]
         public void WarningsArePlainOneLinePerProblem()
         {
             var r = SimpleReport.From(new[]

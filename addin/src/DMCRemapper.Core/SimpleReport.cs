@@ -23,7 +23,11 @@ namespace DMCRemapper.Core
         /// <summary>"Slab (above): 12 hosted on slab, ..." / "Ceiling: ..." (empty when no such rows).</summary>
         public List<string> HostCountLines = new List<string>();
 
+        /// <summary>Why blocks were not placed, in plain words, with how many: most common first.</summary>
+        public List<KeyValuePair<string, int>> NotPlacedReasons = new List<KeyValuePair<string, int>>();
+
         public bool AllPlaced => Total > 0 && Placed == Total;
+        public int NotPlaced => Math.Max(0, Total - Placed);
 
         /// <summary>"Placed 12 of 14 families" (preview: "Would place ...").</summary>
         public string Headline =>
@@ -39,6 +43,15 @@ namespace DMCRemapper.Core
                 .GroupBy(x => x.Row.Family, StringComparer.OrdinalIgnoreCase)
                 .Select(g => new KeyValuePair<string, int>(g.Key, g.Sum(x => x.Count)))
                 .OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // Not placed: grouped by plain reason ("no family chosen for this block": 12).
+            r.NotPlacedReasons = list
+                .Where(x => x.Status != Status.Placed)
+                .GroupBy(x => ShortReason(Problem(x, preview)), StringComparer.OrdinalIgnoreCase)
+                .Select(g => new KeyValuePair<string, int>(g.Key, g.Sum(x => x.Count)))
+                .OrderByDescending(kv => kv.Value)
+                .ThenBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
             // Slab (above) fallbacks: one count line (every block is in the log).
@@ -71,6 +84,17 @@ namespace DMCRemapper.Core
                 .ToList();
             return r;
         }
+
+        /// <summary>Problem text without the ", not placed" ending (the window says it once).</summary>
+        static string ShortReason(string problem)
+        {
+            if (string.IsNullOrWhiteSpace(problem)) return "Revit could not place it";
+            foreach (var end in new[] { ", would not be placed", ", not placed", ", skipped" })
+                if (problem.EndsWith(end, StringComparison.OrdinalIgnoreCase)) return Capital(problem.Substring(0, problem.Length - end.Length));
+            return Capital(problem);
+        }
+
+        static string Capital(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s.Substring(1);
 
         static int Rank(Status s) =>
             s == Status.Failed ? 0 : s == Status.Skipped ? 1 : s == Status.Unmapped ? 2 : s == Status.Placed ? 3 : 4;
