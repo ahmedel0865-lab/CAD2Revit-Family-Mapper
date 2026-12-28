@@ -16,6 +16,14 @@ INSTALL
     into  %AppData%\Autodesk\Revit\Addins\<version>\
     then right-click DMCRemapper\DMCRemapper.dll > Properties > tick "Unblock".
 
+AUTOMATIC UPDATES
+  After this install, DMC Remapper updates itself: Revit checks for a new version in the
+  background, and it is installed when you close the last Revit window. The next start
+  shows what's new. Tools > About shows the status and has "Check for updates".
+  Settings: %AppData%\DMCRemapper\update.ini (AutoUpdate = false turns it off;
+  Source = github, or a shared folder such as \\server\share\DMCRemapper).
+  Log: %AppData%\DMCRemapper\updates\update.log
+
 UNINSTALL
   Double-click Uninstall.bat (close Revit first).
 

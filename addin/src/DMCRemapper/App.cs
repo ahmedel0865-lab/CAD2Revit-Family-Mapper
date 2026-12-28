@@ -49,6 +49,7 @@ namespace DMCRemapper
             {
                 TaskDialog.Show("DMC Remapper", "Could not build the DMC Remapper ribbon tab:\n" + ex.Message);
             }
+            Revit.UpdateService.OnStartup(app);   // background update check; never throws
             return Result.Succeeded;
         }
 
@@ -68,7 +69,11 @@ namespace DMCRemapper
             }
         }
 
-        public Result OnShutdown(UIControlledApplication app) => Result.Succeeded;
+        public Result OnShutdown(UIControlledApplication app)
+        {
+            Revit.UpdateService.OnShutdown();
+            return Result.Succeeded;
+        }
 
         static void AddButton(RibbonPanel panel, string name, string text, string dll, string className, string icon, string tip, string longTip)
         {

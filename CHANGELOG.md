@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.44.0] - 2026-12-28
+### Added: DMC Remapper updates itself
+- When Revit starts, DMC Remapper checks in the background for a newer version (at most every 12 hours), downloads it and checks it. Revit is never slowed down or interrupted, and nothing happens when there is no internet.
+- When the last Revit window is closed, the new version is installed the same way as Install.bat (hidden, for every Revit 2022-2026 on the PC). The next time Revit starts, a short message says *DMC Remapper was updated to x.y.z* with what's new.
+- Updates come from the latest **GitHub release** by default. A company can use a **shared folder** instead: put `Source = \\server\share\DMCRemapper` in `update.ini` and copy each new `DMCRemapper-x.y.z.zip` there (an optional `DMCRemapper-x.y.z.txt` next to it is shown as what's new).
+- Settings: `%AppData%\DMCRemapper\update.ini` (`AutoUpdate = false` turns it off). Install.bat writes it from the package's `update.ini` only when it does not exist yet, so a company setting survives every update.
+- **About** shows the update status and has a **Check for updates** button. Log: `%AppData%\DMCRemapper\updates\update.log`.
+- Safety: only a newer version is installed; the zip must be a DMC Remapper package of the version it claims, GitHub's SHA-256 checksum is checked, and paths outside the update folder are refused.
+- `install.ps1 -WaitForRevit` waits until Revit is closed instead of stopping. The release text on GitHub is now this file's section for the version.
+- Users of 0.43.0 or older install 0.44.0 once by hand; later versions arrive by themselves.
+- Core: `UpdateConfig`, `UpdateState`, `Updater`, with tests.
+
 ## [0.43.0] - 2026-12-28
 ### Added: block data (circuit, panel, load...) copied to the parameters you choose
 - New **Block data...** button in the mapping window's footer. Pick the file exported from AutoCAD (*Data Extraction* CSV, a tab-separated TXT or an XLSX), then choose for **each column** the Revit parameter it is written to, or *(Don't copy)*. The list offers the project's instance parameters and the parameters of the families in the model, and you can also type any parameter name.
