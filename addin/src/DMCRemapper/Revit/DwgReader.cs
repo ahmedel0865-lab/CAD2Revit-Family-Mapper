@@ -23,6 +23,11 @@ namespace DMCRemapper.Revit
         public double ScaleX = 1, ScaleY = 1;
         /// <summary>The DWG block reference itself (for reading the symbol's line work).</summary>
         public GeometryInstance Instance;
+        /// <summary>The DWG link's placement (DWG coordinates -> model), to get the block's point in
+        /// the DWG's own coordinates (block data from AutoCAD).</summary>
+        public Transform Link;
+        /// <summary>The block as read from the DWG, when this one was moved (Place At = Symbol centre).</summary>
+        public BlockRef Original;
 
         public bool IsAnonymous => string.IsNullOrEmpty(Name) || Name.StartsWith("*");
     }
@@ -87,6 +92,7 @@ namespace DMCRemapper.Revit
                     ScaleX = bx.GetLength() / baseLen,
                     ScaleY = tf.BasisY.GetLength() / baseLen,
                     Instance = gi,
+                    Link = link,
                 });
                 // Nested blocks are only walked when the option is on (their geometry is not touched otherwise).
                 if (includeNested)

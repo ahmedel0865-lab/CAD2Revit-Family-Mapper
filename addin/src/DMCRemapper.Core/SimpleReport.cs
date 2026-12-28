@@ -22,6 +22,8 @@ namespace DMCRemapper.Core
         public List<string> SlabFallbackLines = new List<string>();
         /// <summary>"Slab (above): 12 hosted on slab, ..." / "Ceiling: ..." (empty when no such rows).</summary>
         public List<string> HostCountLines = new List<string>();
+        /// <summary>"Block data (data.csv): 120 of 130 elements got values ..." (empty when not used).</summary>
+        public List<string> BlockDataLines = new List<string>();
 
         /// <summary>Why blocks were not placed, in plain words, with how many: most common first.</summary>
         public List<KeyValuePair<string, int>> NotPlacedReasons = new List<KeyValuePair<string, int>>();

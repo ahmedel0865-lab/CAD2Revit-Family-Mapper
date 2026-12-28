@@ -70,6 +70,8 @@ flowchart LR
 - Groups the per-instance block names of **DWGs exported from Revit** (`Family - Type-<id>-<view>`) into one row per type.
 - **Remembers per project** Elevation From Level, Host Type, Rotation, Facing, Level and the Slab (above) / Ceiling search range and fallback height, but not the families. Open / Save mappings as **.xlsx or .csv**; **Open mapping...** is the only way families are filled in from a file.
 
+- **Block data** (*Block data...* in the footer): copy block attributes exported from AutoCAD (circuit, panel, load...) to Revit parameters. Pick the Data Extraction CSV, then choose the parameter for each column. Each element gets the row of its block at the same location. See [Block data](docs/USAGE.md#block-data-circuit-panel-load).
+
 **Placement and hosting**
 - Places families at the block insertion points with the CAD rotation (plus a per-row adjustment). DWG units, link position, rotation and shared coordinates are handled automatically.
 - Hosts per row: **None (level-based)**, **Ceiling**, **Slab (above)**, **Slab (below)**, **Wall**, **Reference Plane (auto-create)**, **Face** (ceilings/slabs/roofs/beams) or **Vertical plane** (no wall needed), including hosts in linked Revit models.
@@ -228,7 +230,7 @@ Measured without Revit (`addin/src/DMCRemapper.Core`, .NET 8, 1,000 random block
 Wall-clock times inside Revit depend on the model and haven't been measured yet (Revit can't run in the build environment). Run a Preview on your drawing, and the Timings table gives the numbers for your project. Please share them so this section can list real before/after times.
 
 ## Limitations (short)
-- **Block attributes** (circuit number, panel name, etc.) are not readable through the Revit API, so they are not copied yet.
+- **Block attributes** (circuit number, panel name, etc.) are not readable through the Revit API. Export them from AutoCAD (Data Extraction CSV) and use **Block data...** to copy them to parameters.
 - **Anonymous dynamic blocks** (`*U123`) and **exploded blocks** cannot be mapped.
 - **Mirrored** blocks are placed with rotation only and flagged in the log.
 - **Legacy (non face-based) hosted families** cannot host on linked models. Use face-based families.
@@ -241,7 +243,7 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for details and workarounds.
 - [x] Standalone Revit add-in (no pyRevit)
 - [x] In-Revit mapping window with searchable families and per-project memory
 - [x] Slab soffit / slab top hosting, including structural links
-- [ ] Copy block attributes via an AutoCAD Data Extraction CSV matched by location
+- [x] Copy block attributes via an AutoCAD Data Extraction CSV matched by location
 - [ ] Auto-assign circuits / panel parameters
 - [ ] Save and reuse mapping profiles per project
 - [ ] Multiple DWGs / levels in one run

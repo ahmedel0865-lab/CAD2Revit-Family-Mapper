@@ -98,7 +98,8 @@ namespace DMCRemapper.Core
         }
 
         /// <summary>Minimal RFC-4180 parser. Detects ';' as separator when the header
-        /// line has more semicolons than commas (European / Middle-East Excel).</summary>
+        /// line has more semicolons than commas (European / Middle-East Excel), and tabs
+        /// (tab-separated .txt from AutoCAD Data Extraction).</summary>
         public static List<IList<string>> ReadCsvRows(string path)
         {
             string text;
@@ -110,7 +111,8 @@ namespace DMCRemapper.Core
         public static List<IList<string>> ParseCsv(string text)
         {
             var firstLine = text.Split('\n')[0];
-            char delim = firstLine.Count(c => c == ';') > firstLine.Count(c => c == ',') ? ';' : ',';
+            int commas = firstLine.Count(c => c == ','), semis = firstLine.Count(c => c == ';'), tabs = firstLine.Count(c => c == '\t');
+            char delim = tabs > commas && tabs > semis ? '\t' : semis > commas ? ';' : ',';
             var rows = new List<IList<string>>();
             var row = new List<string>();
             var field = new StringBuilder();

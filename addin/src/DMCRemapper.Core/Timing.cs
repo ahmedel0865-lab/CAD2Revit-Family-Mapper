@@ -25,6 +25,7 @@ namespace DMCRemapper.Core
         public const string CreateBatch = "Family creation - batched (level-based)";
         public const string Rotate = "Rotation";
         public const string Params = "Parameter setting";
+        public const string BlockData = "Block data (copy values to parameters)";
         public const string Commit = "Transaction commit";
         public const string Rollback = "Transaction rollback (Preview)";
         public const string WriteLog = "Write log";

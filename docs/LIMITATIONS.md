@@ -1,8 +1,11 @@
 # Known limitations
 
 ## Block attributes (circuit, panel, wattage...)
-The Revit API does **not** expose AutoCAD block attributes, dynamic-block properties, or object handles for linked/imported DWGs. Revit only sees each block's name and geometry. Attribute values therefore cannot be copied yet.
-Planned approach: export attributes from AutoCAD (`DATAEXTRACTION`, or a small AutoLISP routine) to a CSV with block name + insertion X/Y + attributes, then match each placed element to a CSV row by name and location.
+The Revit API does **not** expose AutoCAD block attributes, dynamic-block properties, or object handles for linked/imported DWGs. Revit only sees each block's name and geometry.
+Workaround (built in since 0.43.0): export the attributes from AutoCAD with `DATAEXTRACTION` to a CSV with block name, Position X/Y and the attributes, and use **Block data...** in the mapping window. See [Block data](USAGE.md#block-data-circuit-panel-load).
+- Only **instance** parameters are written. The parameter must exist on the family (or be added as an instance project parameter for its category) before placing.
+- Revit's own *Circuit Number* and *Panel* are read-only: Revit fills them when the element is put on a circuit. Copy the CSV values to your own text parameters (for example shared parameters used in tags and schedules).
+- Elements skipped as duplicates (already placed) are not updated by a re-run.
 
 ## Exploded blocks
 Exploded symbols are just lines/arcs, and there is nothing to identify them as devices. Re-block them in AutoCAD (e.g. `BLOCK` + `QSELECT`/`SELECTSIMILAR`) before linking.

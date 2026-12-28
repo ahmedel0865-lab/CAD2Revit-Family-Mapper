@@ -129,6 +129,23 @@ The elevation is also the fallback height if a ceiling is not found.
   Example: search `smoke` → Ctrl+A → Host = *Reference Plane (auto-create)*, Elevation = 2800 → *Apply to selected*.
 - For choosing between **Ceiling** and **Reference Plane**, see the table in the [README](../README.md#ceiling-vs-reference-plane-which-host-to-use).
 
+### Block data (circuit, panel, load...)
+
+Revit cannot read block attributes from a linked DWG, so export them from AutoCAD and let the tool copy them:
+
+1. In AutoCAD, open the same DWG and run `DATAEXTRACTION`: create a new extraction, select the drawing, tick *Display blocks only* and the blocks you need.
+2. Properties: tick **Name**, **Position X**, **Position Y** and the attributes (CIRCUIT, PANEL, LOAD...).
+3. Refine data: **untick "Combine identical rows"**, so every block has its own row with its position.
+4. Output: *Output data to external file*, as **.csv**.
+5. In the mapping window click **Block data...**, then **Browse...** and pick the CSV. Each column of the file is listed with an example value. For each one, pick the Revit parameter it goes to (the list has the project's instance parameters and the parameters of the families in the model; you can also type a name), or leave **(Don't copy)**. Columns such as Layer or Count start at (Don't copy).
+6. **Save**. The button shows *Block data: on*. Preview tells you how many elements would get values; Place families writes them.
+
+How rows are matched: each placed element takes the row with the **same block name** whose position is within the **Match distance** (50 mm) of the block's insertion point, closest first, each row once. Anonymous dynamic blocks (`*U12`) match by position. If the file was exported in another UCS or unit, its points are lined up automatically and the result window says so.
+
+What is written: only **instance** parameters. A **type** parameter is not written (it would change every element of the type), and a missing or read-only parameter is reported with the family's name. Empty cells are skipped. Number parameters take `36` or `36 W`; Yes/No takes yes/no/1/0. Revit's own *Circuit Number* and *Panel* are read-only, so copy those values to your own text parameters (for example shared parameters `Circuit` and `Panel` used in tags and schedules).
+
+The choices are remembered for the project in `%AppData%\DMCRemapper\projects\<project>.blockdata.txt`, and the CSV is read again on every Preview and Run. Untick *Copy block data when placing families* to switch it off without losing the choices.
+
 ## 4. Mapping file format (Load / Save)
 
 The mapping window lists every block name with its count. **Save** writes the mapping as a file you can fill in or share in Excel, and **Load** reads it back:
