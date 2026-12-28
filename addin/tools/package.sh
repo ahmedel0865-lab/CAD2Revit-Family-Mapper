@@ -16,7 +16,7 @@ for v in 2022 2023 2024 2025 2026; do
   cp "src/DMCRemapper/bin/Release/$v/DMCRemapper.dll" "$OUT/$v/DMCRemapper/"
   cp package/DMCRemapper.addin "$OUT/$v/"
 done
-cp package/install.ps1 package/Install.bat package/Uninstall.bat package/README.txt "$OUT/"
+cp package/install.ps1 package/Install.bat package/Uninstall.bat package/README.txt package/update.ini "$OUT/"
 cp ../templates/mapping_template.xlsx ../templates/mapping_template.csv "$OUT/templates/"
 (cd dist && python3 -m zipfile -c "$NAME.zip" "$NAME")
 echo "Created dist/$NAME.zip"

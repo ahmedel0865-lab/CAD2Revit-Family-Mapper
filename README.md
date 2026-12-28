@@ -122,6 +122,13 @@ flowchart LR
 
 Uninstall: `Uninstall.bat`. Manual install and details: [docs/USAGE.md](docs/USAGE.md#0-install-once).
 
+### Automatic updates (0.44.0 and later)
+Once installed, DMC Remapper keeps itself up to date: when Revit starts it checks for a newer version in the background and downloads it, and when the last Revit window is closed it installs it. The next start shows what's new. *Tools > About* shows the status and has **Check for updates**.
+
+- **Source:** the latest [GitHub release](https://github.com/ahmedel0865-lab/CAD2Revit-Family-Mapper/releases/latest) (its `DMCRemapper-x.y.z.zip`). For an office without internet access to GitHub, set `Source = \\server\share\DMCRemapper` in `update.ini` and copy each new zip into that folder.
+- **Settings:** `%AppData%\DMCRemapper\update.ini` (`AutoUpdate`, `Source`, `Repo`, `CheckEveryHours`). To roll out a company folder to everyone, edit `update.ini` in the zip before handing it out: Install.bat copies it only when the user has none yet.
+- **Publishing a new version:** raise `<Version>` in `addin/Directory.Build.props`, add its section to `CHANGELOG.md`, and push a tag `v<version>`. CI builds the zip and creates the GitHub release with that section as its text; installed copies pick it up within 12 hours.
+
 ## Quick start
 1. **Prepare the model.** Load your families (face-based for hosted devices) and link the DWG in the target floor plan (*Insert > Link CAD*).
 2. **Open the tool.** *DMC Remapper > Place Families*. The window opens with a DWG already chosen (the one selected in Revit, else the one used last time).
@@ -187,7 +194,7 @@ addin/                            standalone Revit add-in (C#)  <- main product
   src/DMCRemapper/                  Revit add-in
     App.cs                        ribbon: Host Placement (Place Families, Fix Host Line), Tools (Settings, Help)
     Commands/                     the ribbon commands
-    Revit/                        DWG reader, host finder, reference/vertical planes, placer
+    Revit/                        DWG reader, host finder, reference/vertical planes, placer, updates
     UI/                           mapping window (WPF), step-1 dialog, result window
   src/DMCRemapper.Core/             Revit-free logic (unit tested): CSV/XLSX, mapping, name
                                   matching, block names & categories, report, settings

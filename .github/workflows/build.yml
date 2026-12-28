@@ -43,10 +43,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: DMCRemapper-${{ needs.build.outputs.version }}
+      # The release text is this version's CHANGELOG section. Installed copies of DMC Remapper read
+      # the latest release (zip + text) for their automatic update and show the text after updating.
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## \[/{p = index($0, "[" v "]") > 0; next} p' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "DMC Remapper $VERSION" > notes.md
       - uses: softprops/action-gh-release@v2
         with:
           name: DMCRemapper-${{ needs.build.outputs.version }}
+          body_path: notes.md
           files: "*.zip"

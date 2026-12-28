@@ -15,9 +15,28 @@ namespace DMCRemapper.UI
         public static string Version =>
             Assembly.GetExecutingAssembly().GetName().Version is Version v ? $"{v.Major}.{v.Minor}.{v.Build}" : "";
 
+        /// <summary>Automatic updates on/off, the source, and the last result.</summary>
+        static string UpdateStatus()
+        {
+            try
+            {
+                var c = Core.UpdateConfig.Load();
+                var st = Core.UpdateState.Load();
+                var from = c.IsGitHub ? "GitHub" : c.Source;
+                var head = c.AutoUpdate ? $"Automatic, from {from}" : "Automatic updates are off (update.ini)";
+                if (Core.Updater.StagedIsReady(st) && Core.Updater.IsNewer(Core.Updater.ParseVersion(st.StagedVersion), Revit.UpdateService.Current))
+                    return head + $"\nVersion {st.StagedVersion} is ready. It installs when you close Revit.";
+                return string.IsNullOrEmpty(st.LastResult) ? head : head + "\n" + st.LastResult;
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+        }
+
         public AboutWindow(Window owner = null)
         {
-            Dialogs.Prepare(this, "About DMC Remapper", 440, 380, owner);
+            Dialogs.Prepare(this, "About DMC Remapper", 540, 400, owner);
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
 
@@ -39,7 +58,7 @@ namespace DMCRemapper.UI
             facts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
             facts.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             int row = 0;
-            void Fact(string label, string value)
+            TextBlock Fact(string label, string value)
             {
                 facts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 var l = Theme.Text(label, Theme.LabelSize, muted: true);
@@ -52,11 +71,13 @@ namespace DMCRemapper.UI
                 Grid.SetRow(l, row); Grid.SetRow(v, row); Grid.SetColumn(v, 1);
                 facts.Children.Add(l); facts.Children.Add(v);
                 row++;
+                return v;
             }
             Fact("Version", Version);
             Fact("Developer", App.Developer);
             Fact("Revit", "2022, 2023, 2024, 2025, 2026");
             Fact("Licence", "MIT");
+            var updates = Fact("Updates", UpdateStatus());
             stack.Children.Add(Theme.Card(facts, new Thickness(2 * S, 1.5 * S, 2 * S, S / 2)));
 
             var footer = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 2 * S, 0, 0) };
@@ -64,6 +85,17 @@ namespace DMCRemapper.UI
                 "Step-by-step guide and screenshots on GitHub", icon: Theme.Icons.Guide);
             DockPanel.SetDock(guide, Dock.Left);
             footer.Children.Add(guide);
+            Button check = null;
+            check = Theme.Button(this, "Check for updates", async (o, e) =>
+            {
+                check.IsEnabled = false;
+                updates.Text = "Checking...";
+                try { updates.Text = await Revit.UpdateService.StartCheck(); }
+                catch (Exception ex) { updates.Text = "Could not check for updates: " + ex.Message; }
+                check.IsEnabled = true;
+            }, "Look for a new version now (settings: %AppData%\\DMCRemapper\\update.ini)", icon: "\uE72C");
+            DockPanel.SetDock(check, Dock.Left);
+            footer.Children.Add(check);
             var close = Theme.Button(this, "Close", (o, e) => Close(), primary: true);
             close.Margin = new Thickness(0);
             close.IsDefault = true;
