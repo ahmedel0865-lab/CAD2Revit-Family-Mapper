@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.0] - 2026-12-28
+### Fixed: vertical planes pick the wall the symbol is drawn on
+- With Host Type **Vertical plane**, the Revit wall or column face is now chosen by its distance to the drawn **symbol outline** (its bounding box), the same way DWG lines are scored, not only by its distance to the placement point. A face the symbol touches beats one that is only nearer to the symbol centre; when the symbol touches both, the face nearer to the point wins.
+- Before, a switch drawn as a circle on one wall with a long tail reaching toward the next wall had its *Symbol centre* halfway along the tail. Near a corner or a door, that centre could be nearer the other wall, so the family landed on the wrong wall and faced the wrong way.
+- The device must still sit along the face (the 100 mm end rule), and faces farther than the *Wall/column search* from the outline are left out. Blocks without line work use the point as before.
+- New Core overload `EdgeSnap.Choose(hits, point, outline, radius)`, with tests.
+
 ## [0.40.0] - 2026-11-23
 ### Changed: presentation-ready look (no change to placement or matching)
 - **Brand and ribbon:** a new DMC Remapper logo, and redrawn 16/32 px ribbon icons in the same calm slate-blue palette as the windows (Place Families, Fix Host Line, Settings, Help, and the new About). Ribbon buttons have a short tooltip plus a longer description.

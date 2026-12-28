@@ -21,7 +21,8 @@ namespace DMCRemapper.Revit
     /// <summary>
     /// Edges for vertical reference planes (Host Type "Vertical plane"):
     /// 1. the plan lines of wall and column side faces, in this model and in Revit links, within the
-    ///    wall/column search distance (600 mm by default) - the closest one the device sits along;
+    ///    wall/column search distance (600 mm by default) - the one closest to the drawn symbol
+    ///    (touching first, then nearest to the point) that the device sits along;
     /// 2. otherwise the best-scoring DWG line near the block outline, on any layer (Core.WallLineScorer).
     /// Both are collected ONCE per run into grid indexes; each block only looks at the few segments
     /// in the cells around it.
@@ -56,11 +57,20 @@ namespace DMCRemapper.Revit
 
         /// <summary>Step 1: the closest Revit wall/column face within the search distance that reaches
         /// the device height and that the device sits along, or null.</summary>
-        public EdgeHit<EdgeInfo> FindRevit(double x, double y, double z)
+        /// <param name="outline">The block's drawn symbol box: the face closest to it (touching first)
+        /// wins, not just the face closest to the point. Null: the point alone.</param>
+        public EdgeHit<EdgeInfo> FindRevit(double x, double y, double z, BlockOutline outline = null)
         {
             if (_revit == null) BuildRevit();
             const double tol = 0.5;   // ft: walls/columns that reach the device height (with a margin)
-            return EdgeSnap.Choose(_revit.Within(x, y, _radiusFt, e => z >= e.ZMin - tol && z <= e.ZMax + tol), new V3(x, y, 0));
+            Func<EdgeInfo, bool> reaches = e => z >= e.ZMin - tol && z <= e.ZMax + tol;
+            if (outline == null)
+                return EdgeSnap.Choose(_revit.Within(x, y, _radiusFt, reaches), new V3(x, y, 0));
+            // Every face within the search distance of any part of the outline.
+            double reach = 0;
+            for (int i = 0; i < 4; i++)
+                reach = Math.Max(reach, Math.Sqrt((outline.Xs[i] - x) * (outline.Xs[i] - x) + (outline.Ys[i] - y) * (outline.Ys[i] - y)));
+            return EdgeSnap.Choose(_revit.Within(x, y, _radiusFt + reach, reaches), new V3(x, y, 0), outline, _radiusFt);
         }
 
         /// <summary>Step 2: the DWG line scorer (built on first use). Register the run's blocks with

@@ -200,6 +200,35 @@ namespace DMCRemapper.Core
             return best;
         }
 
+        /// <summary>
+        /// As <see cref="Choose{T}(IEnumerable{EdgeHit{T}}, V3)"/>, but "closest" is measured to the
+        /// block <paramref name="outline"/> (the drawn symbol's box), the same way DWG lines are
+        /// scored: a face the symbol touches beats one that is only nearer to the symbol centre.
+        /// A switch drawn as a circle on one wall with a long tail toward another wall has its
+        /// centre halfway along the tail, so the centre alone can pick the wrong wall.
+        /// Faces farther than <paramref name="radiusFt"/> from the outline are left out; equal
+        /// outline distances (both touch) are decided by the distance to the point.
+        /// </summary>
+        public static EdgeHit<T> Choose<T>(IEnumerable<EdgeHit<T>> hits, V3 block, BlockOutline outline, double radiusFt)
+        {
+            if (outline == null) return Choose(hits, block);
+            const double tieFt = 1.0 / MmPerFoot;   // 1 mm
+            EdgeHit<T> best = null;
+            double bestOut = double.MaxValue;
+            foreach (var h in hits)
+            {
+                if (!Covers(block, new V3(h.X1, h.Y1, 0), new V3(h.X2, h.Y2, 0))) continue;
+                double d = WallLineScorer.SegmentToOutline(outline, new LineSeg { X1 = h.X1, Y1 = h.Y1, X2 = h.X2, Y2 = h.Y2 });
+                if (d > radiusFt) continue;
+                if (best == null || d < bestOut - tieFt || (Math.Abs(d - bestOut) <= tieFt && h.DistanceFt < best.DistanceFt))
+                {
+                    best = h;
+                    bestOut = d;
+                }
+            }
+            return best;
+        }
+
         public static bool NeedsSnapReview(EdgePlan p) => p.MovedFt * MmPerFoot > SnapReviewMm;
     }
 }

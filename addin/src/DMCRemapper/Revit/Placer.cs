@@ -800,7 +800,7 @@ namespace DMCRemapper.Revit
                     using (_timer.Time(Phases.HostQuery))
                     {
                         var edges = Edges();
-                        wall = edges.FindRevit(target.X, target.Y, target.Z);
+                        wall = edges.FindRevit(target.X, target.Y, target.Z, OutlineOf(b, target));
                         if (wall == null)
                         {
                             if (!_blocksAdded)
