@@ -180,6 +180,11 @@ namespace DMCRemapper.UI
             lines.AddRange(report.HostCountLines);
             if (report.SlabFallbacks > 0) lines.AddRange(report.SlabFallbackLines);
             if (report.HostCountLines.Count > 0 || report.SlabFallbacks > 0) lines.Add("");
+            if (report.BlockDataLines.Count > 0)
+            {
+                lines.AddRange(report.BlockDataLines);
+                lines.Add("");
+            }
             lines.Add(report.Preview ? "What would be placed:" : "What was placed:");
             if (report.ByFamily.Count == 0) lines.Add("   nothing");
             int width = report.ByFamily.Count == 0 ? 0 : report.ByFamily.Max(kv => kv.Value.ToString().Length);

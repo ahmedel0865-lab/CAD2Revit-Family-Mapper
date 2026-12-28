@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.43.0] - 2026-12-28
+### Added: block data (circuit, panel, load...) copied to the parameters you choose
+- New **Block data...** button in the mapping window's footer. Pick the file exported from AutoCAD (*Data Extraction* CSV, a tab-separated TXT or an XLSX), then choose for **each column** the Revit parameter it is written to, or *(Don't copy)*. The list offers the project's instance parameters and the parameters of the families in the model, and you can also type any parameter name.
+- Every placed element gets the row of its block, matched by **block name and insertion point** (within the *Match distance*, 50 mm by default). Each row is used once, closest first. Anonymous dynamic blocks (`*U12`) match by position. When the file was exported in another UCS or unit, its coordinates are lined up automatically.
+- Values are written in the same transaction as the placement: **Preview** shows what would be written, and one Ctrl+Z undoes it. Only **instance** parameters are written; a type parameter is reported and left alone, because it would change every element of that type. Number parameters accept values like `36` or `36 W`; Yes/No accepts yes/no/1/0.
+- The result window says how many elements got values, which parameters were missing, read-only or type parameters, and on which family. Elements whose block is in the file but has no row at that spot are listed in **Needs Review** ("No row for this block in the block data file").
+- The choices are saved per project (`%AppData%\DMCRemapper\projects\<project>.blockdata.txt`) and the file is read again on every Preview and Run, so a re-exported CSV is picked up.
+- Core: `BlockDataTable`, `BlockDataMatcher`, `BlockDataSettings`, `BlockDataReport`, with tests. CSV files separated by tabs are read too.
+
+## [0.42.0] - 2026-12-28
+### Fixed: vertical planes pick the wall the symbol is drawn on
+- With Host Type **Vertical plane**, the Revit wall or column face is now chosen by its distance to the drawn **symbol outline** (its bounding box), the same way DWG lines are scored, not only by its distance to the placement point. A face the symbol touches beats one that is only nearer to the symbol centre; when the symbol touches both, the face nearer to the point wins.
+- Before, a switch drawn as a circle on one wall with a long tail reaching toward the next wall had its *Symbol centre* halfway along the tail. Near a corner or a door, that centre could be nearer the other wall, so the family landed on the wrong wall and faced the wrong way.
+- The device must still sit along the face (the 100 mm end rule), and faces farther than the *Wall/column search* from the outline are left out. Blocks without line work use the point as before.
+- New Core overload `EdgeSnap.Choose(hits, point, outline, radius)`, with tests.
+
 ## [0.40.0] - 2026-11-23
 ### Changed: presentation-ready look (no change to placement or matching)
 - **Brand and ribbon:** a new DMC Remapper logo, and redrawn 16/32 px ribbon icons in the same calm slate-blue palette as the windows (Place Families, Fix Host Line, Settings, Help, and the new About). Ribbon buttons have a short tooltip plus a longer description.

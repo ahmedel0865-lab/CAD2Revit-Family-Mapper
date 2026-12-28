@@ -1334,7 +1334,17 @@ namespace DMCRemapper.UI
 
         // ---- 7. Footer -----------------------------------------------------------------------
 
-        Button _preview, _run, _cancel;
+        Button _preview, _run, _cancel, _blockData;
+
+        void OpenBlockData()
+        {
+            CommitEdits();
+            var win = new BlockDataWindow(_s, this);
+            win.ShowDialog();
+            if (!win.Saved) return;
+            _blockData.Content = Theme.IconLabel(Theme.Icons.Details, BlockDataWindow.ButtonText(_s.BlockData));
+            _blockData.ToolTip = BlockDataWindow.ButtonTip(_s.BlockData);
+        }
         readonly TextBlock _footerHint = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 2 * S, 0) };
 
         UIElement BuildFooter()
@@ -1343,6 +1353,8 @@ namespace DMCRemapper.UI
             var left = new StackPanel { Orientation = Orientation.Horizontal };
             left.Children.Add(Theme.Button(this, "Open mapping...", (o, e) => LoadMapping(), "Fill the grid from a saved mapping file (XLSX or CSV), families included", icon: Theme.Icons.Open));
             left.Children.Add(Theme.Button(this, "Save mapping...", (o, e) => SaveMapping(), "Save the grid as a mapping file (XLSX or CSV) to reuse on other drawings", icon: Theme.Icons.Save));
+            _blockData = Theme.Button(this, BlockDataWindow.ButtonText(_s.BlockData), (o, e) => OpenBlockData(), BlockDataWindow.ButtonTip(_s.BlockData), icon: Theme.Icons.Details);
+            left.Children.Add(_blockData);
             DockPanel.SetDock(left, Dock.Left);
             bar.Children.Add(left);
             var right = new StackPanel { Orientation = Orientation.Horizontal };

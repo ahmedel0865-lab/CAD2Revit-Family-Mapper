@@ -261,6 +261,12 @@ namespace DMCRemapper.Commands
                     placer.CheckDuplicates = choice == ExistingChoice.Skip;
                 }
             }
+            // Block data: the file is read again on every Preview / Run (it may have been re-exported).
+            if (session.BlockData != null && session.BlockData.IsActive)
+            {
+                placer.BlockData = BlockDataJob.Load(session.BlockData);
+                if (placer.BlockData.Report.Error != null) errors.Add("Block data: " + placer.BlockData.Report.Error);
+            }
             List<PlacementResult> results;
             try
             {
@@ -291,11 +297,15 @@ namespace DMCRemapper.Commands
             // Details (behind "Show details"): the full technical summary, timings and log path.
             var summary = Report.Summarize(results);
             var text = Report.SummaryText(summary, preview);
+            var blockDataLines = placer.BlockData?.Report.Lines(preview) ?? new List<string>();
+            if (blockDataLines.Count > 0) text += "\r\n\r\n" + string.Join("\r\n", blockDataLines);
             if (errors.Count > 0)
                 text = "Warnings:\r\n  - " + string.Join("\r\n  - ", errors) + "\r\n\r\n" + text;
             text += "\r\n\r\nTimings (where the time goes):\r\n" + timer.Format();
             text += "\r\n\r\n" + (logPath != null ? "Log saved: " + logPath : "Could not write the log file.");
-            return new Outcome { Results = results, Report = SimpleReport.From(results, preview), Details = text, LogPath = logPath };
+            var simple = SimpleReport.From(results, preview);
+            simple.BlockDataLines = blockDataLines;
+            return new Outcome { Results = results, Report = simple, Details = text, LogPath = logPath };
         }
 
         /// <summary>Only DWG links / imports can be clicked when picking the DWG in the view.</summary>
@@ -354,6 +364,9 @@ namespace DMCRemapper.Commands
                 session.SymbolReport = st.Lines;
                 return list;
             };
+            session.BlockDataPath = BlockDataSettings.PathFor(session.ProjectMappingPath);
+            session.BlockData = BlockDataSettings.Load(session.BlockDataPath);
+            session.ParameterNames = () => BlockDataJob.ParameterNames(doc);
             session.GetFamilyPreview = family => FamilyPreviews.Get(doc, family);
             session.FamilyPreviewReady = family => FamilyPreviews.IsReady(doc, family);
             foreach (var kv in DwgReader.CountByName(blocks).OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase))

@@ -39,6 +39,8 @@ namespace DMCRemapper.Revit
         /// <summary>false = "Place anyway": elements already in the model are ignored (blocks
         /// repeated at the same spot within this run are still placed once).</summary>
         public bool CheckDuplicates = true;
+        /// <summary>Block data to copy to the placed elements, or null.</summary>
+        public BlockDataJob BlockData;
 
         public Placer(Document doc, Settings settings)
         {
@@ -118,6 +120,7 @@ namespace DMCRemapper.Revit
             public PlacementResult Result;
             public XYZ CadPoint;            // the CAD block insertion point
             public XYZ Intended;            // where the family was meant to go (snapped face point, wall face, ...)
+            public BlockRef Block;          // the block it was placed for
         }
 
         /// <summary>Places every mapped block. Each row goes on its own Level (MapRow.LevelName,
@@ -312,6 +315,11 @@ namespace DMCRemapper.Revit
                             if (c.Offset.HasValue && !SetOffset(inst, c.Offset.Value) && Math.Abs(c.Offset.Value) > 1e-9)
                                 c.Result.Message = (c.Result.Message.Length > 0 ? c.Result.Message + "; " : "") + "could not set offset";
                         }
+
+                    // Block data (attributes exported from AutoCAD): copied to the chosen parameters.
+                    if (BlockData != null)
+                        using (_timer.Time(Phases.BlockData))
+                            BlockData.Write(_doc, created.Select(c => (c.Id, c.Block, c.Result)));
 
                     // Final check, every host type: an element placed farther than the review distance
                     // (50 mm by default, in plan) from its CAD block goes to Needs Review.
@@ -699,7 +707,7 @@ namespace DMCRemapper.Revit
                     {
                         st.Commit();
                         dups.Add(dupKey, ExistingIndex.Tag + b.Name, target.X, target.Y, target.Z);
-                        created.Add(new Created { Id = inst.Id, Level = level, BlockName = b.Name, Offset = instOffset, Result = res, CadPoint = b.Point, Intended = target });
+                        created.Add(new Created { Id = inst.Id, Level = level, BlockName = b.Name, Offset = instOffset, Result = res, CadPoint = b.Point, Intended = target, Block = b });
                     }
                     else st.RollBack();
                 }
@@ -800,7 +808,7 @@ namespace DMCRemapper.Revit
                     using (_timer.Time(Phases.HostQuery))
                     {
                         var edges = Edges();
-                        wall = edges.FindRevit(target.X, target.Y, target.Z);
+                        wall = edges.FindRevit(target.X, target.Y, target.Z, OutlineOf(b, target));
                         if (wall == null)
                         {
                             if (!_blocksAdded)
@@ -1116,6 +1124,7 @@ namespace DMCRemapper.Revit
         {
             Name = b.Name, RawName = b.RawName, Transform = b.Transform, Depth = b.Depth, Point = p, Rotation = b.Rotation,
             FacingAngle = b.FacingAngle, Mirrored = b.Mirrored, ScaleX = b.ScaleX, ScaleY = b.ScaleY, Instance = b.Instance,
+            Link = b.Link, Original = b.Original ?? b,
         };
 
         /// <summary>Plan distance from each placed element's location point to its CAD block; more
@@ -1283,7 +1292,7 @@ namespace DMCRemapper.Revit
                         var inst = CreateLevelBased(sym, level, it.Base, it.Angle);
                         st.Commit();
                         it.Result.ElementId = Compat.IdValue(inst.Id);
-                        created.Add(new Created { Id = inst.Id, Level = level, BlockName = it.Block.Name, Offset = it.Offset ?? offset, Result = it.Result, CadPoint = it.Block.Point });
+                        created.Add(new Created { Id = inst.Id, Level = level, BlockName = it.Block.Name, Offset = it.Offset ?? offset, Result = it.Result, CadPoint = it.Block.Point, Block = it.Block });
                     }
                     catch (Exception ex)
                     {
@@ -1323,7 +1332,7 @@ namespace DMCRemapper.Revit
             void Attach(Pending it, ElementId id)
             {
                 it.Result.ElementId = Compat.IdValue(id);
-                created.Add(new Created { Id = id, Level = level, BlockName = it.Block.Name, Offset = it.Offset ?? offset, Result = it.Result, CadPoint = it.Block.Point });
+                created.Add(new Created { Id = id, Level = level, BlockName = it.Block.Name, Offset = it.Offset ?? offset, Result = it.Result, CadPoint = it.Block.Point, Block = it.Block });
             }
         }
 

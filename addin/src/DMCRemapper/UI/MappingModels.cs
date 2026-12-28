@@ -335,6 +335,11 @@ namespace DMCRemapper.UI
         public bool MessageIsWarning;
         /// <summary>Search ranges and fallback plane height (Advanced).</summary>
         public SlabOptions Slab = new SlabOptions();
+        /// <summary>Block data (attributes from AutoCAD) to copy to parameters, and where it is saved.</summary>
+        public BlockDataSettings BlockData = new BlockDataSettings();
+        public string BlockDataPath = "";
+        /// <summary>Instance parameter names offered in the Block data window (read when it opens).</summary>
+        public Func<List<string>> ParameterNames;
 
         /// <summary>Find a family type by name; adds non-electrical types to the dropdown on demand.</summary>
         public FamilyOption Resolve(string family, string type)

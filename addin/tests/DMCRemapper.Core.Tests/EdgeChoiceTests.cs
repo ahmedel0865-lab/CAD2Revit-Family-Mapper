@@ -58,5 +58,40 @@ namespace DMCRemapper.Core.Tests
             var block = P(1400, 120);
             Assert.Null(EdgeSnap.Choose(idx.Within(block.X, block.Y, 600 * Mm), block));
         }
+        [Fact]
+        public void TheWallTheSymbolTouchesBeatsTheOneNearerToItsCentre()
+        {
+            // Room corner: wall L along Y (x = 0, below the corner), wall T along X (y = 0).
+            // A switch: circle (r 150) at (100, -600) on wall L, long tail up to (1200, -200).
+            // Its symbol centre (575, -475) is nearer wall T (475) than wall L (575), but the
+            // symbol touches wall L and stays 200 mm from wall T: L is used.
+            var idx = new EdgeIndex<string>(600 * Mm);
+            idx.Add(0, 0, 0, -3000 * Mm, "L along Y");
+            idx.Add(0, 0, 3000 * Mm, 0, "T along X");
+            var centre = P(575, -475);
+            var outline = BlockOutline.FromCorners(new[] { P(-50, -750), P(1200, -750), P(1200, -200), P(-50, -200) }, centre.X, centre.Y);
+            Assert.Equal("T along X", EdgeSnap.Choose(idx.Within(centre.X, centre.Y, 600 * Mm), centre).Payload);
+            var hit = EdgeSnap.Choose(idx.Within(centre.X, centre.Y, 2000 * Mm), centre, outline, 600 * Mm);
+            Assert.Equal("L along Y", hit.Payload);
+        }
+
+        [Fact]
+        public void WhenTheSymbolTouchesBothFacesTheNearerToThePointWins()
+        {
+            var idx = Corner();
+            var block = P(150, 250);
+            var outline = BlockOutline.FromCorners(new[] { P(-10, -10), P(400, -10), P(400, 400), P(-10, 400) }, block.X, block.Y);
+            Assert.Equal("B along Y", EdgeSnap.Choose(idx.Within(block.X, block.Y, 1200 * Mm), block, outline, 600 * Mm).Payload);
+        }
+
+        [Fact]
+        public void AFaceFartherThanTheSearchFromTheOutlineIsLeftOut()
+        {
+            var idx = new EdgeIndex<string>(600 * Mm);
+            idx.Add(0, 0, 5000 * Mm, 0, "far");
+            var block = P(1000, 900);
+            var outline = BlockOutline.FromCorners(new[] { P(900, 800), P(1100, 800), P(1100, 1000), P(900, 1000) }, block.X, block.Y);
+            Assert.Null(EdgeSnap.Choose(idx.Within(block.X, block.Y, 2000 * Mm), block, outline, 600 * Mm));
+        }
     }
 }
